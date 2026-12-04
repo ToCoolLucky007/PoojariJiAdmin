@@ -51,7 +51,8 @@ const navigation: NavigationItem[] = [
     icon: Users,
     roles: ['admin', 'user'],
     children: [
-      { name: 'Verification', href: '/consultant-verification', icon: UserCheck, roles: ['admin', 'user'], },
+      { name: 'Onboarding', href: '/consultant-onboarding', icon: UserCheck, roles: ['admin', 'user'], },
+      { name: 'Profile Updates', href: '/profile-updates', icon: UserCheck, roles: ['admin', 'user'], },
       { name: 'Detail', href: '/freelancer-details', icon: Eye, roles: ['admin', 'user'], },
       { name: 'Withdrawal', href: '/withdrawal-requests', icon: Banknote, roles: ['admin', 'user'], },
     ]

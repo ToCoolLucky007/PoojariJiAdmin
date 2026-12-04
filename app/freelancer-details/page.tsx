@@ -35,7 +35,9 @@ import { TimePeriod, getDateRangeForPeriod, filterDataByDateRange, calculatePeri
 
 interface Service {
   name: string;
-  price: number;
+  price: number;        // Amount freelancer receives
+  commission: number;   // Platform commission
+  servicefee: number;  // Customer pays
   location: string;
   duration: string;
 }
@@ -445,92 +447,8 @@ export default function FreelancerDetailsPage() {
             </Badge>
           </div>
 
-          {/* Period Filter */}
-          <PeriodFilter
-            selectedPeriod={selectedPeriod}
-            onPeriodChange={(period) => {
-              setSelectedPeriod(period);
-              setSearchTerm(''); // ✅ clear name filter
-            }}
-            customDateRange={customDateRange}
-            onCustomDateRangeChange={(from, to) => setCustomDateRange({ from, to })}
-            showComparison={false}
-            title="Filter Freelancers by Join Date"
-            description="View freelancers who joined during the selected period"
-          />
 
-          {/* Stats Cards */}
-          <div className="grid gap-4 md:grid-cols-5">
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center space-x-2">
-                  <Users className="h-8 w-8 text-blue-600" />
-                  <div>
-                    <p className="text-2xl font-bold text-gray-900">{totalFreelancers}</p>
-                    <p className="text-sm text-gray-500">Total Freelancers</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
 
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center space-x-2">
-                  <TrendingUp className="h-8 w-8 text-green-600" />
-                  <div>
-                    <p className="text-2xl font-bold text-gray-900">{filteredFreelancers.filter(f => f.status === 'active').length}</p>
-                    <p className="text-sm text-gray-500">Active</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Profile Approval Card */}
-            <Card className="bg-gradient-to-r from-blue-50 to-purple-50 border-0 shadow-xl md:col-span-2">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center space-x-2">
-                    <UserCheck className="h-6 w-6 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700">Profile Approval</span>
-                  </div>
-                  <Badge variant="outline" className="bg-white text-blue-700 border-blue-200">
-                    {approvalRate}%
-                  </Badge>
-                </div>
-                <div className="flex items-center space-x-3 mb-2">
-                  <div className="text-2xl font-bold text-blue-600">
-                    {approvedProfiles}/{totalFreelancers}
-                  </div>
-                  <div className="flex items-center text-xs text-gray-500">
-                    <CheckCircle className="w-3 h-3 mr-1 text-green-500" />
-                    Approved Profiles
-                  </div>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
-                  <div
-                    className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all duration-300"
-                    style={{ width: `${approvalRate}%` }}
-                  ></div>
-                </div>
-                <div className="flex justify-between text-xs text-gray-500">
-                  <span>{totalFreelancers - approvedProfiles} pending/rejected</span>
-                  <span>{totalFreelancers} total</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center space-x-2">
-                  <Briefcase className="h-8 w-8 text-purple-600" />
-                  <div>
-                    <p className="text-2xl font-bold text-gray-900">{filteredFreelancers.reduce((sum, f) => sum + f.completedProjects, 0)}</p>
-                    <p className="text-sm text-gray-500">Total Orders</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
 
           <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
             <CardHeader>
@@ -552,35 +470,8 @@ export default function FreelancerDetailsPage() {
                     />
                   </div>
                 </div>
-                <div>
-                  <Label htmlFor="status">Status</Label>
-                  <select
-                    id="status"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
 
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="profile">Profile</Label>
-                  <select
-                    id="profile"
-                    value={profileFilter}
-                    onChange={(e) => setProfileFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="all">All Profiles</option>
-                    <option value="approved">Approved</option>
-                    <option value="pending">Pending</option>
-                    <option value="rejected">Rejected</option>
-                    <option value="not submitted"> not submitted</option>
-                  </select>
-                </div>
+
               </div>
             </CardContent>
           </Card>

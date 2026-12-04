@@ -84,8 +84,9 @@ const measurementOptions = [
   { english: 'mg', hindi: 'मि.ग्रा.' },         // मिलीग्राम
   { english: 'lt', hindi: 'ली.' },               // लीटर
   { english: 'ml', hindi: 'मि.ली.' },           // मिलीलीटर
-  { english: 'mt', hindi: 'मी.' },               // मीटर
-  { english: 'pc', hindi: 'प्रति' },            // Piece
+  { english: 'mt', hindi: 'मी.' },
+  { english: 'leaves', hindi: 'पत्ते' },                // मीटर
+  { english: 'pc', hindi: 'पीस' },            // Piece
   { english: 'pkt', hindi: 'पैकेट' },           // Packet
   { english: 'bunch', hindi: 'गुच्छा' },        // bunch
   { english: 'roll', hindi: 'रोल' },            // roll (different from bunch)

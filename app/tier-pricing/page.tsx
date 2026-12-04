@@ -62,7 +62,13 @@ interface ItemPrice {
   measurement_hindi: string;
   tierPrices: { [tierId: string]: number };
 }
-
+interface ServicePrice {
+  id: string;
+  name: string;
+  category_id: number;
+  category_name: string;
+  tierPrices: { [tierId: string]: number };
+}
 // Indian states list
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -132,6 +138,16 @@ const INDIAN_STATES = [
 // ];
 
 export default function TierPricingPage() {
+
+  const [services, setServices] = useState<ServicePrice[]>([]);
+  const [editingService, setEditingService] = useState<ServicePrice | null>(null);
+  const [editServicePrices, setEditServicePrices] = useState<{
+    [tierId: string]: string
+  }>({});
+
+  const [showServiceModal, setShowServiceModal] = useState(false);
+  const [serviceSearchTerm, setServiceSearchTerm] = useState('');
+
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [items, setItems] = useState<ItemPrice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -171,7 +187,15 @@ export default function TierPricingPage() {
   const [isFilterLoading, setIsFilterLoading] = useState(false);
 
   const EXCLUDED_COLUMNS = ['Category', 'Item ID', 'Item Name', 'Quantity'];
+  const SERVICE_EXCLUDED_COLUMNS = [
+    'Service Id',
+    'Service Name',
+    'Category'
+  ];
 
+  const [showServiceImportModal, setShowServiceImportModal] = useState(false);
+  const [serviceImportFile, setServiceImportFile] = useState<File | null>(null);
+  const [serviceImportPreview, setServiceImportPreview] = useState<any[]>([]);
   // Clear action result when modals open/close
   useEffect(() => {
     if (!showTierModal && !showStateModal && !showItemModal) {
@@ -187,6 +211,7 @@ export default function TierPricingPage() {
       fetchCategoriesWithServices();
       fetchTiers();
       fetchTierPrices();
+      fetchServicePrices();
       setIsLoading(false);
     };
 
@@ -222,7 +247,158 @@ export default function TierPricingPage() {
     }
   };
 
+  const handleExportServicePrices = () => {
+    if (services.length === 0) {
+      setActionResult({
+        type: 'error',
+        message: 'No service prices available to export.'
+      });
+      return;
+    }
 
+    const exportData = services.map(service => {
+      const row: any = {
+        'Service Id': service.id,
+        'Service Name': service.name,
+        'Category': service.category_name
+      };
+
+      tiers.forEach(tier => {
+        row[tier.name] = service.tierPrices?.[tier.id] ?? 0;
+      });
+
+      return row;
+    });
+
+    downloadExcel(
+      exportData,
+      `service-pricing-export-${new Date().toISOString().split('T')[0]}`
+    );
+
+    setActionResult({
+      type: 'success',
+      message: 'Service prices exported successfully!'
+    });
+  };
+
+  const handleServiceImportFile = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    setServiceImportFile(file);
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results: any) => {
+        if (results.data && results.data.length > 0) {
+          setServiceImportPreview(results.data);
+        } else {
+          setActionResult({
+            type: 'error',
+            message: 'Empty or invalid file'
+          });
+        }
+      },
+      error: () => {
+        setActionResult({
+          type: 'error',
+          message: 'Failed to read CSV file'
+        });
+      }
+    });
+  };
+  const handleProcessServiceImport = async () => {
+    if (!serviceImportFile || serviceImportPreview.length === 0) {
+      setActionResult({
+        type: 'error',
+        message: 'Please select a valid file first'
+      });
+      return;
+    }
+
+    setActionLoading('service-import');
+
+    try {
+      const payload = serviceImportPreview.map(row => {
+        const serviceId = row['Service Id'];
+        const tierPrices: Record<string, number> = {};
+
+        Object.entries(row).forEach(([column, value]) => {
+          if (!SERVICE_EXCLUDED_COLUMNS.includes(column)) {
+            const tier = tiers.find(t => t.name === column);
+
+            if (tier && value !== undefined && value !== '') {
+              const numericValue = Number(value);
+
+              if (!Number.isFinite(numericValue) || numericValue < 0) {
+                throw new Error(
+                  `Invalid price for service ${serviceId}, tier ${column}`
+                );
+              }
+
+              tierPrices[tier.id] = numericValue;
+            }
+          }
+        });
+
+        if (!serviceId) {
+          throw new Error('Service Id is missing in the import file');
+        }
+
+        return {
+          serviceId,
+          tierPrices
+        };
+      });
+
+      const token = localStorage.getItem('adminToken');
+
+      if (!token) throw new Error('Admin token missing');
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/pricing/services/bulk/update`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            services: payload
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Import failed');
+      }
+
+      setActionResult({
+        type: 'success',
+        message: `Successfully imported prices for ${payload.length} services!`
+      });
+
+      setShowServiceImportModal(false);
+      setServiceImportFile(null);
+      setServiceImportPreview([]);
+
+      await fetchServicePrices();
+
+    } catch (error: any) {
+      setActionResult({
+        type: 'error',
+        message: error.message || 'Failed to import service prices'
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
   const fetchTierPrices = async (filters: {
     search?: string;
   } = {}) => {
@@ -246,7 +422,7 @@ export default function TierPricingPage() {
       const queryParams = new URLSearchParams();
       if (filters.search) queryParams.append('search', filters.search);
 
-      const response = await fetch(`${baseUrl}/api/admin/tier/prices?${queryParams.toString()}`, {
+      const response = await fetch(`${baseUrl}/api/admin/tier/item/prices?${queryParams.toString()}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -330,6 +506,126 @@ export default function TierPricingPage() {
     setIsLoading(false);
   };
 
+  const fetchServicePrices = async (filters: { search?: string } = {}) => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      if (!token) return;
+
+      const queryParams = new URLSearchParams();
+
+      if (filters.search) {
+        queryParams.append('search', filters.search);
+      }
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/tier/service/prices?${queryParams.toString()}`,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok && data.success && Array.isArray(data.data)) {
+        setServices(data.data);
+      } else {
+        setServices([]);
+      }
+    } catch (error) {
+      console.error('Failed to load service prices:', error);
+      setServices([]);
+    }
+  };
+
+  const handleEditService = (service: ServicePrice) => {
+    setEditingService(service);
+
+    const currentPrices: { [tierId: string]: string } = {};
+
+    tiers.forEach(tier => {
+      currentPrices[tier.id] =
+        service.tierPrices[tier.id]?.toString() || '';
+    });
+
+    setEditServicePrices(currentPrices);
+  };
+
+  const handleSaveEditService = async () => {
+    if (!editingService) return;
+
+    setActionLoading('edit-service');
+
+    try {
+      const updatedTierPrices: { [tierId: string]: number } = {};
+
+      for (const [tierId, price] of Object.entries(editServicePrices)) {
+        if (price.trim()) {
+          const numPrice = parseFloat(price);
+
+          if (isNaN(numPrice) || numPrice < 0) {
+            setActionResult({
+              type: 'error',
+              message: 'Please enter valid prices'
+            });
+            return;
+          }
+
+          updatedTierPrices[tierId] = numPrice;
+        }
+      }
+
+      const token = localStorage.getItem('adminToken');
+      if (!token) throw new Error('Admin token missing');
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/pricing/service/${editingService.id}/update`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            tierPrices: updatedTierPrices
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to update prices');
+      }
+
+      setServices(prev =>
+        prev.map(service =>
+          service.id === editingService.id
+            ? { ...service, tierPrices: updatedTierPrices }
+            : service
+        )
+      );
+
+      setActionResult({
+        type: 'success',
+        message: 'Service prices updated successfully!'
+      });
+
+      setEditingService(null);
+      setEditServicePrices({});
+
+    } catch (error: any) {
+      setActionResult({
+        type: 'error',
+        message: error.message || 'Failed to update service prices'
+      });
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   // Get state assignments
   const getStateAssignments = (): StateAssignment[] => {
@@ -549,7 +845,7 @@ export default function TierPricingPage() {
 
       // Simulate API call
       // Example API call structure:
-      const res = await fetch(`${baseUrl}/api/admin/pricing/bulk/update`, {
+      const res = await fetch(`${baseUrl}/api/admin/pricing/items/bulk/update`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -569,6 +865,7 @@ export default function TierPricingPage() {
       setImportFile(null);
       setImportPreview([]);
       fetchTierPrices();
+
       // Refresh items after import
       // fetchTierPrices(); // Uncomment when API is ready
     } catch (error) {
@@ -820,11 +1117,11 @@ export default function TierPricingPage() {
           )}
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="tiers">Tier Management</TabsTrigger>
               <TabsTrigger value="states">State Assignment</TabsTrigger>
               <TabsTrigger value="items">Item Pricing</TabsTrigger>
-
+              <TabsTrigger value="services">Service Pricing</TabsTrigger>
             </TabsList>
 
             {/* Tier Management Tab */}
@@ -1073,7 +1370,258 @@ export default function TierPricingPage() {
               </Card>
             </TabsContent>
 
+            <TabsContent value="services" className="space-y-6">
+              <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
+                <CardHeader>
+                  <CardTitle>Service Pricing</CardTitle>
+                  <CardDescription>
+                    Manage individual service prices across pricing tiers
+                  </CardDescription>
+                </CardHeader>
 
+                <CardContent>
+                  <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                    <div className="flex-1 relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+
+                      <Input
+                        placeholder="Search services..."
+                        value={serviceSearchTerm}
+                        onChange={(e) => setServiceSearchTerm(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+                  <Dialog
+                    open={showServiceImportModal}
+                    onOpenChange={(open) => {
+                      setShowServiceImportModal(open);
+
+                      if (!open) {
+                        setServiceImportFile(null);
+                        setServiceImportPreview([]);
+                      }
+                    }}
+                  >
+                    <DialogContent className="max-w-4xl">
+                      <DialogHeader>
+                        <DialogTitle>Import Service Prices from Excel</DialogTitle>
+                        <DialogDescription>
+                          Upload the service pricing template to bulk update prices across tiers.
+                        </DialogDescription>
+                      </DialogHeader>
+
+                      {actionResult && (
+                        <Alert
+                          className={
+                            actionResult.type === 'success'
+                              ? 'bg-green-50 border-green-200'
+                              : 'bg-red-50 border-red-200'
+                          }
+                        >
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertDescription>{actionResult.message}</AlertDescription>
+                        </Alert>
+                      )}
+
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="serviceImportFile">Select Excel File</Label>
+
+                          <Input
+                            id="serviceImportFile"
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            onChange={handleServiceImportFile}
+                            className="mt-1"
+                          />
+
+                          <p className="text-xs text-gray-500 mt-1">
+                            Supported formats: .xlsx, .xls, .csv
+                          </p>
+                        </div>
+
+                        {serviceImportPreview.length > 0 && (
+                          <div>
+                            <Label className="mb-2 block">
+                              Preview ({serviceImportPreview.length} services)
+                            </Label>
+
+                            <div className="border rounded-lg overflow-hidden">
+                              <div className="max-h-60 overflow-auto">
+                                <table className="w-full text-sm">
+                                  <thead className="bg-gray-50 sticky top-0">
+                                    <tr>
+                                      {Object.keys(serviceImportPreview[0]).map(header => (
+                                        <th key={header} className="px-3 py-2 text-left border-b">
+                                          {header}
+                                        </th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+
+                                  <tbody>
+                                    {serviceImportPreview.slice(0, 10).map((row, index) => (
+                                      <tr key={index} className="border-b">
+                                        {Object.values(row).map((value: any, cellIndex) => (
+                                          <td key={cellIndex} className="px-3 py-2">
+                                            {value}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              {serviceImportPreview.length > 10 && (
+                                <div className="px-3 py-2 bg-gray-50 text-xs text-gray-500">
+                                  Showing first 10 of {serviceImportPreview.length} services
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex justify-end gap-2 mt-6">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setShowServiceImportModal(false);
+                            setServiceImportFile(null);
+                            setServiceImportPreview([]);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+
+                        <Button
+                          onClick={handleProcessServiceImport}
+                          disabled={
+                            !serviceImportFile ||
+                            serviceImportPreview.length === 0 ||
+                            !!actionLoading
+                          }
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          {actionLoading === 'service-import' ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Importing...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="mr-2 h-4 w-4" />
+                              Import {serviceImportPreview.length} Services
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+
+
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={handleExportServicePrices}
+                      disabled={services.length === 0}
+                    >
+                      <Package className="w-4 h-4 mr-2" />
+                      Export Current Prices
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setShowServiceImportModal(true)}
+                    >
+                      <Upload className="w-4 h-4 mr-2" />
+                      Import Prices from Excel
+                    </Button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="text-left p-3">ID</th>
+                          <th className="text-left p-3">Category</th>
+                          <th className="text-left p-3">Service</th>
+
+                          {tiers.map(tier => (
+                            <th key={tier.id} className="text-left p-3">
+                              {tier.name}
+                            </th>
+                          ))}
+
+                          <th className="text-left p-3">Actions</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {services
+                          .filter(service =>
+                            service.name?.toLowerCase().includes(
+                              serviceSearchTerm.toLowerCase()
+                            ) ||
+                            service.category_name?.toLowerCase().includes(
+                              serviceSearchTerm.toLowerCase()
+                            )
+                          )
+                          .map(service => (
+                            <tr
+                              key={service.id}
+                              className="border-b hover:bg-gray-50"
+                            >
+                              <td className="p-3 font-medium">
+                                {service.id}
+                              </td>
+
+                              <td className="p-3">
+                                {service.category_name}
+                              </td>
+
+                              <td className="p-3 font-medium">
+                                {service.name}
+                              </td>
+
+                              {tiers.map(tier => (
+                                <td key={tier.id} className="p-3">
+                                  ₹ {service.tierPrices?.[tier.id] ?? 0}
+                                </td>
+                              ))}
+
+                              <td className="p-3">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleEditService(service)}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+
+                        {services.length === 0 && (
+                          <tr>
+                            <td
+                              colSpan={tiers.length + 4}
+                              className="text-center p-8 text-gray-500"
+                            >
+                              No service prices available.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
           </Tabs>
 
@@ -1389,6 +1937,113 @@ export default function TierPricingPage() {
                     <>
                       <Package className="mr-2 h-4 w-4" />
                       Import {importPreview.length} Items
+                    </>
+                  )}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog
+            open={!!editingService}
+            onOpenChange={(open) => {
+              if (!open) {
+                setEditingService(null);
+                setEditServicePrices({});
+              }
+            }}
+          >
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Edit Service Prices</DialogTitle>
+                <DialogDescription>
+                  Update prices for all tiers for this service.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div>
+                  <Label>Service Name</Label>
+                  <div className="mt-1 p-3 bg-gray-50 rounded-md font-medium">
+                    {editingService?.name}
+                  </div>
+                </div>
+
+                <div>
+                  <Label>Category</Label>
+                  <div className="mt-1 p-3 bg-gray-50 rounded-md">
+                    {editingService?.category_name}
+                  </div>
+                </div>
+
+                <Label>Set Prices for All Tiers</Label>
+
+                <div className="space-y-3 max-h-60 overflow-y-auto">
+                  {tiers.map(tier => (
+                    <div
+                      key={tier.id}
+                      className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
+                    >
+                      <div className="w-24">
+                        <Badge variant="outline" className="w-full justify-center">
+                          {tier.name}
+                        </Badge>
+                      </div>
+
+                      <div className="flex-1 relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
+                          ₹
+                        </span>
+
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="Enter price"
+                          className="pl-8"
+                          value={editServicePrices[tier.id] || ''}
+                          onChange={(e) =>
+                            setEditServicePrices(prev => ({
+                              ...prev,
+                              [tier.id]: e.target.value
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="w-16 text-xs text-gray-500">
+                        {tier.assignedStates.length} states
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 mt-6">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setEditingService(null);
+                    setEditServicePrices({});
+                  }}
+                >
+                  Cancel
+                </Button>
+
+                <Button
+                  onClick={handleSaveEditService}
+                  disabled={!!actionLoading}
+                  className="bg-blue-600 hover:bg-blue-700"
+                >
+                  {actionLoading === 'edit-service' ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      Save All Prices
                     </>
                   )}
                 </Button>

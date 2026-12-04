@@ -1,5 +1,6 @@
 'use client';
 import { Loader2 } from 'lucide-react';
+import { UserX } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -10,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Download, FileText } from "lucide-react";
+import { useSearchParams } from 'next/navigation';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Search,
@@ -41,6 +43,8 @@ interface OrderItem {
 interface Order {
   id: string;
   orderId: string;
+  freelancerId: number | null;
+  consumeraddressid: number;
   invoiceUrl: string | null;
   customerName: string;
   customerEmail: string;
@@ -50,32 +54,187 @@ interface Order {
   freelancerName: string;
   freelancerPhonenumber: string;
   freelancerEmail: string;
+  serviceId: number;
   serviceName: string;
   category: string;
   orderAmount: number;
   servicefee: number;
+  itemfee: number;
+  portalfee: number;
   orderDate: string;
   deliveryDate: string;
   iscancelled: String;
-  status: 'pending' | 'in-progress' | 'completed' | 'cancelled';
+  status: 'unassigned' | 'open' | 'completed';
+  displaystatus: 'unassigned' | 'assigned' | 'in-progress' | 'completed' | 'cancelled';
   paymentStatus: 'paid' | 'pending' | 'refunded';
 
   items: OrderItem[];
 }
 
+interface Freelancer {
+  consultantid: number;
+  description: string;
+  alias: string;
+  profilepic: string;
+  phonenumber: string;
+  experience: number;
+  sex: string;
+}
 
 
 export default function OrderDetailsPage() {
+  const searchParams = useSearchParams();
+
+
+  const [isFreelancerDialogOpen, setIsFreelancerDialogOpen] = useState(false);
+  const [freelancers, setFreelancers] = useState<Freelancer[]>([]);
+  const [isLoadingFreelancers, setIsLoadingFreelancers] = useState(false);
+  const [selectedFreelancer, setSelectedFreelancer] = useState<number | null>(null);
+  const [isAssigning, setIsAssigning] = useState(false);
+  const [assignOrder, setAssignOrder] = useState<Order | null>(null);
+
+  const dashboardStatus = searchParams.get('status');
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(
+    dashboardStatus || 'all'
+  );
+
+  useEffect(() => {
+    setStatusFilter(dashboardStatus || 'all');
+  }, [dashboardStatus]);
 
   // 🔥 PERIOD FILTERING STATE - THIS CONTROLS THE TIME PERIOD
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>('this-month');
   const [customDateRange, setCustomDateRange] = useState<{ from?: Date; to?: Date }>({});
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+
+  const handleRemoveFreelancer = async () => {
+    if (!assignOrder) return;
+
+    if (!confirm('Are you sure you want to remove the assigned freelancer?')) {
+      return;
+    }
+
+    try {
+      setIsAssigning(true);
+
+      const token = localStorage.getItem('adminToken');
+
+      const response = await fetch(`${baseUrl}/api/admin/order/assign`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderid: assignOrder.orderId,
+          consultantid: null
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to remove freelancer');
+      }
+
+      setIsFreelancerDialogOpen(false);
+      setSelectedFreelancer(null);
+      setAssignOrder(null);
+
+      window.location.reload();
+
+    } catch (error) {
+      console.error('Remove freelancer error:', error);
+      alert(error instanceof Error ? error.message : 'Failed to remove freelancer');
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
+  const handleOpenAssignFreelancer = async (order: Order) => {
+    setAssignOrder(order);
+    setFreelancers([]);
+    setSelectedFreelancer(order.freelancerId ?? null);
+    setIsFreelancerDialogOpen(true);
+
+    try {
+      setIsLoadingFreelancers(true);
+
+      const token = localStorage.getItem('adminToken');
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/consultants/service/${order.serviceId}/available?consumeraddressid=${order.consumeraddressid}`,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        setFreelancers(result.data || []);
+      } else {
+        setFreelancers([]);
+      }
+    } catch (error) {
+      console.error('Error fetching freelancers:', error);
+      setFreelancers([]);
+    } finally {
+      setIsLoadingFreelancers(false);
+    }
+  };
+
+  const handleAssignFreelancer = async () => {
+    if (!assignOrder || !selectedFreelancer) return;
+
+    try {
+      setIsAssigning(true);
+
+      const token = localStorage.getItem('adminToken');
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/order/assign`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            orderid: assignOrder.orderId,
+            consultantid: selectedFreelancer
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Freelancer assignment failed');
+      }
+
+      setIsFreelancerDialogOpen(false);
+      setSelectedFreelancer(null);
+      setAssignOrder(null);
+
+      window.location.reload();
+
+    } catch (error) {
+      console.error('Freelancer assignment error:', error);
+      alert(error instanceof Error ? error.message : 'Assignment failed');
+    } finally {
+      setIsAssigning(false);
+    }
+  };
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -130,34 +289,64 @@ export default function OrderDetailsPage() {
   const filteredOrders = useMemo(() => {
     let filtered = orders;
 
-
-
-    // Filter by search term
+    // Search filter
     if (searchTerm) {
       const search = searchTerm.toLowerCase();
 
       filtered = filtered.filter(order =>
-        // orderId might be a number → stringify first
-        (order.orderId !== null && order.orderId !== undefined
-          ? String(order.orderId).toLowerCase()
-          : ''
-        ).includes(search) ||
-
+        String(order.orderId ?? '').toLowerCase().includes(search) ||
         (order.customerName?.toLowerCase() || '').includes(search) ||
         (order.serviceName?.toLowerCase() || '').includes(search) ||
         (order.category?.toLowerCase() || '').includes(search)
       );
     }
 
-    // Filter by status
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(order => order.status === statusFilter);
+
+    // Dashboard status filter
+    switch (statusFilter) {
+      case 'unassigned':
+        // consultantstatusid = 1 means Pending / Not Assigned
+        filtered = filtered.filter(
+          order => order.status?.toLowerCase() === 'unassigned' ||
+            order.status?.toLowerCase() === 'unassigned'
+        );
+        break;
+
+      case 'open':
+        filtered = filtered.filter(order =>
+          ['accepted', 'open'].includes(
+            order.status?.toLowerCase()
+          )
+        );
+        break;
+
+      case 'completed':
+        filtered = filtered.filter(
+          order => order.status?.toLowerCase() === 'completed' ||
+            order.status?.toLowerCase() === 'completed'
+        );
+        break;
+        break;
+
+      case 'all':
+        break;
+
+      default:
+        filtered = filtered.filter(
+          order => order.status?.toLowerCase() === statusFilter.toLowerCase()
+        );
     }
 
     return filtered;
-  }, [orders, selectedPeriod, customDateRange, searchTerm, statusFilter]);
+  }, [orders, searchTerm, statusFilter]);
 
+  const canChangeFreelancer = (order: Order) => {
+    const displayStatus = order.displaystatus
+      ?.toLowerCase()
+      .replace(/[-_\s]/g, '');
 
+    return ['unassigned', 'assigned'].includes(displayStatus);
+  };
 
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -240,14 +429,15 @@ export default function OrderDetailsPage() {
         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle className="w-3 h-3 mr-1" />Completed</Badge>;
       case 'ongoing':
         return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100"><Clock className="w-3 h-3 mr-1" />In Progress</Badge>;
-      case 'accepted':
-        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100"><Clock className="w-3 h-3 mr-1" />Accepted</Badge>;
+      case 'assigned':
+        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100"><Clock className="w-3 h-3 mr-1" />Assigned</Badge>;
+
       case 'cancelled':
         return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" />Cancelled</Badge>;
       case 'rejected':
         return <Badge variant="destructive"><AlertCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
       default:
-        return <Badge variant="secondary"><Package className="w-3 h-3 mr-1" />New</Badge>;
+        return <Badge variant="secondary"><Package className="w-3 h-3 mr-1" />Unassigned</Badge>;
     }
   };
 
@@ -317,14 +507,41 @@ export default function OrderDetailsPage() {
           />
 
           {/* Stats Cards */}
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-5">
             <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
               <CardContent className="p-4">
                 <div className="flex items-center space-x-2">
                   <ShoppingCart className="h-8 w-8 text-blue-600" />
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{filteredOrders.length}</p>
+                    <p className="text-2xl font-bold text-gray-900">{orders.length}</p>
                     <p className="text-sm text-gray-500">Total Orders</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-2">
+                  <UserX className="h-8 w-8 text-orange-600" />
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {orders.filter(o =>
+                        !o.freelancerId || Number(o.freelancerId) === 0
+                      ).length}
+                    </p>
+                    <p className="text-sm text-gray-500">Unassigned Orders</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-2">
+                  <Clock className="h-8 w-8 text-blue-600" />
+                  <div>
+                    <p className="text-2xl font-bold text-gray-900">{orders.filter(o => o.status === 'open').length}</p>
+                    <p className="text-sm text-gray-500">Open</p>
                   </div>
                 </div>
               </CardContent>
@@ -334,19 +551,8 @@ export default function OrderDetailsPage() {
                 <div className="flex items-center space-x-2">
                   <TrendingUp className="h-8 w-8 text-green-600" />
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{filteredOrders.filter(o => o.status === 'completed').length}</p>
+                    <p className="text-2xl font-bold text-gray-900">{orders.filter(o => o.status === 'completed').length}</p>
                     <p className="text-sm text-gray-500">Completed</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center space-x-2">
-                  <Clock className="h-8 w-8 text-blue-600" />
-                  <div>
-                    <p className="text-2xl font-bold text-gray-900">{filteredOrders.filter(o => o.status === 'in-progress').length}</p>
-                    <p className="text-sm text-gray-500">In Progress</p>
                   </div>
                 </div>
               </CardContent>
@@ -358,7 +564,7 @@ export default function OrderDetailsPage() {
                   <div>
                     <p className="text-2xl font-bold text-gray-900">
                       ₹
-                      {filteredOrders
+                      {orders
                         .filter(o => o.paymentStatus === 'paid' && o.iscancelled !== 'Cancelled') // ✅ both conditions
                         .reduce((sum, o) => sum + (Number(o.orderAmount) || 0), 0)
                         .toLocaleString('en-IN', {
@@ -402,11 +608,8 @@ export default function OrderDetailsPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="all">All Status</option>
-                    <option value="new">New</option>
-                    <option value="accepted">Accepted</option>
-                    <option value="ongoing">In Progress</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="rejected">Rejected</option>
+                    <option value="unassigned">Unassigned</option>
+                    <option value="open">Open</option>
                     <option value="completed">Completed</option>
 
                   </select>
@@ -472,7 +675,7 @@ export default function OrderDetailsPage() {
                     <div className="flex items-center space-x-3">
                       <div className="text-right">
                         {/* Order Status */}
-                        {getStatusBadge(order.status)}
+                        {getStatusBadge(order.displaystatus)}
 
                         {/* Payment Status */}
                         <div className="mt-1">
@@ -494,6 +697,19 @@ export default function OrderDetailsPage() {
                       </div>
 
                       <div className="flex flex-col gap-2">
+                        {canChangeFreelancer(order) && (
+                          <Button
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700"
+                            onClick={() => handleOpenAssignFreelancer(order)}
+                          >
+                            <User className="w-4 h-4 mr-2" />
+
+                            {order.displaystatus?.toLowerCase() === 'assigned'
+                              ? 'Change Freelancer'
+                              : 'Assign Freelancer'}
+                          </Button>
+                        )}
                         {/* View Details */}
                         <Button
                           variant="outline"
@@ -507,7 +723,7 @@ export default function OrderDetailsPage() {
                         {/* Invoice Actions - Only for Paid Orders */}
 
 
-                        {order.paymentStatus === "paid" && (
+                        {(order.paymentStatus === "paid" && order.status === "completed") && (
                           order.invoiceUrl ? (
                             <Button
                               variant="outline"
@@ -564,6 +780,199 @@ export default function OrderDetailsPage() {
             </Card>
           )}
 
+
+          {/* Assign Freelancer Dialog */}
+          <Dialog
+            open={isFreelancerDialogOpen}
+            onOpenChange={setIsFreelancerDialogOpen}
+          >
+            <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  {assignOrder?.displaystatus?.toLowerCase() === 'assigned'
+                    ? 'Change Freelancer'
+                    : 'Assign Freelancer'}
+                </DialogTitle>
+                <DialogDescription>
+                  {assignOrder?.displaystatus?.toLowerCase() === 'assigned'
+                    ? 'Select a new freelancer for Order:'
+                    : 'Select a freelancer for Order:'}
+                  {' '}{assignOrder?.orderId}
+                </DialogDescription>
+              </DialogHeader>
+
+              {isLoadingFreelancers ? (
+                <div className="flex justify-center items-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                  <span className="ml-3">Loading freelancers...</span>
+                </div>
+              ) : freelancers.length === 0 ? (
+                <div className="text-center py-12">
+                  <User className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                  <p className="font-medium text-gray-700">
+                    No freelancers available
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    No active freelancers found in this city.
+                  </p>
+                </div>
+              ) : (
+
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-500">
+                    {freelancers.length} freelancers available
+                  </p>
+
+                  {freelancers.map((freelancer) => (
+                    <div
+                      key={freelancer.consultantid}
+                      onClick={() =>
+                        setSelectedFreelancer(freelancer.consultantid)
+                      }
+                      className={`border rounded-xl p-4 cursor-pointer transition-all
+        ${selectedFreelancer === freelancer.consultantid
+                          ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-200'
+                          : 'border-gray-200 hover:border-blue-400'
+                        }`}
+                    >
+                      {/* Freelancer Details Row */}
+                      <div className="flex flex-col sm:flex-row gap-4">
+
+                        {/* Profile Picture */}
+                        <div className="shrink-0">
+                          {freelancer.profilepic ? (
+                            <img
+                              src={freelancer.profilepic}
+                              alt={freelancer.alias || 'Freelancer'}
+                              className="w-20 h-20 rounded-xl object-cover border"
+                            />
+                          ) : (
+                            <div className="w-20 h-20 rounded-xl bg-gray-200 flex items-center justify-center">
+                              <User className="w-10 h-10 text-gray-500" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Freelancer Information */}
+                        <div className="flex-1 min-w-0 space-y-2">
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-semibold text-gray-900 text-lg">
+                              {freelancer.alias || 'Freelancer'}
+                            </h3>
+
+                            <Badge variant="outline">
+                              {freelancer.sex || 'N/A'}
+                            </Badge>
+
+                            <Badge className="bg-green-100 text-green-700">
+                              Active
+                            </Badge>
+                          </div>
+
+                          <p className="text-sm text-gray-600">
+                            {freelancer.description || 'No description available'}
+                          </p>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+
+                            <div className="flex items-center gap-2 text-gray-600">
+                              <User className="w-4 h-4" />
+                              ID: {freelancer.consultantid}
+                            </div>
+
+                            <div className="flex items-center gap-2 text-gray-600">
+                              <Clock className="w-4 h-4" />
+                              Experience: {freelancer.experience ?? 0} years
+                            </div>
+
+                            <div className="flex items-center gap-2 text-gray-600">
+                              <User className="w-4 h-4" />
+                              {freelancer.phonenumber || 'Phone unavailable'}
+                            </div>
+
+                          </div>
+                        </div>
+
+                        {/* Selection Indicator */}
+                        <div className="flex items-start justify-end shrink-0">
+                          {selectedFreelancer === freelancer.consultantid ? (
+                            <Badge className="bg-blue-600">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Selected
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline">
+                              Select
+                            </Badge>
+                          )}
+                        </div>
+
+                      </div>
+
+
+
+                    </div>
+                  ))}
+                </div>
+
+              )}
+
+              {/* Assign Button */}
+              <div className="flex justify-between gap-3 pt-4 border-t">
+
+                <div>
+                  {assignOrder?.freelancerId && (
+                    <Button
+                      variant="destructive"
+                      disabled={isAssigning}
+                      onClick={handleRemoveFreelancer}
+                    >
+                      {isAssigning ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <UserX className="w-4 h-4 mr-2" />
+                      )}
+                      Remove Freelancer
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex gap-3">
+                  <Button
+                    variant="outline"
+                    disabled={isAssigning}
+                    onClick={() => setIsFreelancerDialogOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    disabled={!selectedFreelancer || isAssigning}
+                    onClick={handleAssignFreelancer}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    {isAssigning ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        {assignOrder?.freelancerId
+                          ? 'Change Freelancer'
+                          : 'Assign Freelancer'}
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+              </div>
+            </DialogContent>
+          </Dialog>
+
+
           {/* Detail Modal */}
           <Dialog open={!!selectedOrder} onOpenChange={() => setSelectedOrder(null)}>
             <DialogContent className="sm:max-w-4xl">
@@ -593,16 +1002,27 @@ export default function OrderDetailsPage() {
                           <span className="font-medium">{selectedOrder.serviceName}</span>
                         </div>
 
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Amount:</span>
-                          <span className="font-medium text-green-600">₹{selectedOrder.orderAmount.toLocaleString()}</span>
+                        <div className="flex justify-between items-start">
+                          <span className="text-gray-500">Total Amount:</span>
+
+                          <div className="text-right">
+                            <div className="font-semibold text-green-600 text-base">
+                              ₹{selectedOrder.orderAmount.toLocaleString()}
+                            </div>
+
+                            <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+                              <div>Service Fee: ₹{selectedOrder.servicefee?.toLocaleString() ?? 0}</div>
+                              <div>Item Fee: ₹{selectedOrder.itemfee?.toLocaleString() ?? 0}</div>
+                              <div>Portal Fee: ₹{selectedOrder.portalfee?.toLocaleString() ?? 0}</div>
+                            </div>
+                          </div>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-500">Order Date:</span>
+                          <span className="text-gray-500">Created at:</span>
                           <span>{selectedOrder.orderDate}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-500">Delivery Date:</span>
+                          <span className="text-gray-500">Service Date:</span>
                           <span>{selectedOrder.deliveryDate}</span>
                         </div>
                         <div className="flex justify-between">
@@ -611,7 +1031,7 @@ export default function OrderDetailsPage() {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-500">Order Status:</span>
-                          <span className="font-medium text-green-600">{getStatusBadge(selectedOrder.status)}</span>
+                          <span className="font-medium text-green-600">{getStatusBadge(selectedOrder.displaystatus)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-500">System Status:</span>
@@ -708,12 +1128,7 @@ export default function OrderDetailsPage() {
                                 {selectedOrder.freelancerEmail}
                               </span>
                             </div>
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Service Amount:</span>
-                              <span className="font-medium text-green-600">
-                                ₹{selectedOrder.servicefee}
-                              </span>
-                            </div>
+
                             <div className="flex justify-between">
                               <span className="text-gray-500">Status:</span>
                               <span className="font-medium text-green-600">
@@ -773,7 +1188,7 @@ export default function OrderDetailsPage() {
                             </div>
                             <div className="flex items-center space-x-2">
                               <span className="text-sm text-gray-600">Subtotal:</span>
-                              <span className="font-semibold text-gray-900">₹{(item.price * item.quantity).toFixed(2)}</span>
+                              <span className="font-semibold text-gray-900">₹{(item.price).toFixed(2)}</span>
                             </div>
                           </div>
                         </div>
@@ -789,7 +1204,7 @@ export default function OrderDetailsPage() {
                             (
                               selectedOrder?.items?.reduce(
                                 (total, item) =>
-                                  total + ((item?.price ?? 0) * (item?.quantity ?? 0)),
+                                  total + (item?.price ?? 0),
                                 0
                               ) ?? 0
                             ).toFixed(2)

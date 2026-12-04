@@ -27,7 +27,9 @@ import {
 
 interface Service {
     name: string;
-    price: number;
+    price: number;        // Amount freelancer receives
+    commission: number;   // Platform commission
+    servicefee: number;  // Customer pays
     location: string;
     duration: string;
 }
@@ -58,6 +60,7 @@ interface ProfileData {
     rejectreason?: string;
     rating?: number;
     completedProjects?: number;
+    servicecommission?: number | null;
     skills?: string[];
     services?: Service[];
     joinedDate?: string;
@@ -231,7 +234,27 @@ export default function ProfileDetailModal({
                                 </div>
                             </div>
                         </div>
+                        {/* Service Commission */}
+                        {profile.servicecommission !== undefined && (
+                            <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h4 className="font-semibold text-gray-900">
+                                            Service Commission
+                                        </h4>
+                                        <p className="text-sm text-gray-500 mt-1">
+                                            Consultant commission rate
+                                        </p>
+                                    </div>
 
+                                    <div className="text-right">
+                                        <span className="text-3xl font-bold text-indigo-700">
+                                            {profile.servicecommission}%
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                         {/* About/Bio Section */}
                         {(profile.about || profile.bio) && (
                             <div>
@@ -291,40 +314,90 @@ export default function ProfileDetailModal({
                         )}
 
                         {/* Services Section */}
+
+
                         {profile.services && profile.services.length > 0 && (
-                            <div className="bg-green-50 p-4 rounded-lg">
-                                <h4 className="font-medium text-gray-900 mb-4 flex items-center">
+                            <div className="bg-green-50 p-3 rounded-lg">
+                                <h4 className="font-medium text-gray-900 mb-3 flex items-center text-sm">
                                     <IndianRupee className="w-4 h-4 mr-2 text-green-600" />
                                     Services & Location-Based Pricing
                                 </h4>
-                                <div className="space-y-6">
-                                    {Object.entries(groupServicesByName(profile.services)).map(([serviceName, serviceVariants]) => (
-                                        <div key={serviceName} className="bg-white p-4 rounded-lg border border-green-200">
-                                            <h5 className="font-semibold text-gray-900 mb-3 text-lg">{serviceName}</h5>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                                {serviceVariants.map((service, index) => (
-                                                    <div key={index} className="bg-gray-50 p-3 rounded border">
-                                                        <div className="flex justify-between items-start mb-2">
-                                                            <div className="flex items-center text-sm text-gray-600">
-                                                                <MapPin className="w-3 h-3 mr-1" />
-                                                                <span className="font-medium">{service.location}</span>
-                                                            </div>
-                                                            <Badge className="bg-green-100 text-green-800 hover:bg-green-100 text-xs">
-                                                                ₹{service.price.toLocaleString()}
-                                                            </Badge>
-                                                        </div>
-                                                        <div className="flex items-center text-xs text-gray-500">
-                                                            <Clock className="w-3 h-3 mr-1" />
-                                                            <span>{service.duration}</span>
-                                                        </div>
-                                                    </div>
-                                                ))}
+
+                                <div className="space-y-2">
+                                    {Object.entries(
+                                        profile.services.reduce<Record<string, typeof profile.services>>(
+                                            (groups, service) => {
+                                                const location = service.location || 'Other';
+
+                                                if (!groups[location]) {
+                                                    groups[location] = [];
+                                                }
+
+                                                groups[location].push(service);
+
+                                                return groups;
+                                            },
+                                            {}
+                                        ) as Record<string, typeof profile.services>
+                                    ).map(([location, services]) => (
+                                        <div
+                                            key={location}
+                                            className="bg-white rounded-lg border border-green-200 overflow-hidden"
+                                        >
+                                            {/* Location heading */}
+                                            <div className="px-3 py-2 bg-green-50 border-b flex items-center justify-between">
+                                                <div className="flex items-center font-semibold text-gray-800 text-sm">
+                                                    <MapPin className="w-4 h-4 mr-2 text-green-600" />
+                                                    {location}
+                                                </div>
+
+                                                <span className="text-xs text-gray-500">
+                                                    {services.length} {services.length === 1 ? 'Service' : 'Services'}
+                                                </span>
+                                            </div>
+
+                                            {/* Pricing table */}
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-xs text-left">
+                                                    <thead className="bg-gray-50 text-gray-500">
+                                                        <tr>
+                                                            <th className="px-3 py-2 font-medium">Service</th>
+                                                            <th className="px-3 py-2 font-medium text-right">
+                                                                Freelancer Gets
+                                                            </th>
+                                                            <th className="px-3 py-2 font-medium text-right">
+                                                                Customer Pays
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+
+                                                    <tbody className="divide-y divide-gray-100">
+                                                        {services.map((service, index) => (
+                                                            <tr key={index}>
+                                                                <td className="px-3 py-2 font-medium text-gray-800">
+                                                                    {service.name || ''}
+                                                                </td>
+
+                                                                <td className="px-3 py-2 text-right font-semibold text-green-700 whitespace-nowrap">
+                                                                    ₹{Number(service.price || 0).toLocaleString('en-IN')}
+                                                                </td>
+
+                                                                <td className="px-3 py-2 text-right font-semibold text-gray-900 whitespace-nowrap">
+                                                                    ₹{Number(service.servicefee || 0).toLocaleString('en-IN')}
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
                                             </div>
                                         </div>
                                     ))}
                                 </div>
                             </div>
                         )}
+
+
+
 
                         {/* ID Documents Section */}
                         <div className="bg-gray-50 p-4 rounded-lg">

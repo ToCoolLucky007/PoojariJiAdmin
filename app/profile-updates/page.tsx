@@ -62,7 +62,9 @@ interface Consultant {
 }
 interface Service {
   name: string;
-  price: number;
+  price: number;        // Amount freelancer receives
+  commission: number;   // Platform commission
+  servicefee: number;  // Customer pays
   location: string;
   duration: string;
 }
@@ -142,7 +144,7 @@ interface Service {
 //   }
 // ];
 
-export default function ConsultantVerificationPage() {
+export default function profileUpdatesPage() {
   const [consultants, setConsultants] = useState<Consultant[]>([]);
   const [filteredConsultants, setFilteredConsultants] = useState<Consultant[]>([]);
   const [selectedConsultant, setSelectedConsultant] = useState<Consultant | null>(null);
@@ -177,13 +179,10 @@ export default function ConsultantVerificationPage() {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: itemsPerPage.toString(),
-        vsub: profileFilter,
-        profile: profile !== 'all' ? profile : '',
         search: search,
-        startdate: startDate,
-        enddate: endDate
+
       });
-      const response = await fetch(`${baseUrl}/api/admin/consultants?${params.toString()}`, {
+      const response = await fetch(`${baseUrl}/api/admin/consultants/profile/pending?${params.toString()}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -421,20 +420,7 @@ export default function ConsultantVerificationPage() {
                     />
                   </div>
                 </div>
-                <div>
-                  <Label htmlFor="profile">Profile</Label>
-                  <select
-                    id="profile"
-                    value={profileFilter}
-                    onChange={(e) => setProfileFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="all">All Profiles</option>
-                    <option value="2">Pending</option>
-                    <option value="1">Approved</option>
-                    <option value="3">Rejected</option>
-                  </select>
-                </div>
+
                 <div className="flex items-end gap-2">
                   <Button
                     onClick={handleApplyFilters}
