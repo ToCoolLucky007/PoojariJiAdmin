@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/card';
 
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 
 import {
   Users,
@@ -71,78 +70,72 @@ interface DashboardStats {
 }
 
 // ======================================================
-// FREELANCER OVERVIEW CARD
+// REUSABLE MANAGEMENT SUMMARY CARD
 // ======================================================
 
-const FreelancerOverviewCard = ({
-  title,
-  count,
-  description,
-  icon: Icon,
-  color,
-  bgColor,
-  link,
-  actionLabel
-}: {
+interface ManagementItem {
   title: string;
   count: number;
-  description: string;
   icon: any;
   color: string;
   bgColor: string;
   link: string;
   actionLabel: string;
+}
+
+const ManagementSummaryCard = ({
+  items
+}: {
+  items: ManagementItem[];
 }) => (
-  <Link href={link} className="block h-full">
-    <Card className="h-full bg-white border-0 shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+  <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+    <CardContent className="p-5 sm:p-6">
 
-      <CardContent className="p-6">
+      <div className="grid grid-cols-3 divide-x divide-gray-200">
 
-        <div className="flex items-center justify-between">
+        {items.map((item) => {
+          const Icon = item.icon;
 
-          <div className={`p-3 rounded-xl ${bgColor}`}>
-            <Icon className={`h-6 w-6 ${color}`} />
-          </div>
+          return (
+            <div
+              key={item.title}
+              className="px-2 sm:px-5 flex flex-col items-center text-center"
+            >
 
-          <ArrowRight className={`h-5 w-5 ${color}`} />
+              <div className={`p-2 sm:p-3 rounded-xl ${item.bgColor}`}>
+                <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${item.color}`} />
+              </div>
 
-        </div>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900 mt-3">
+                {(item.count ?? 0).toLocaleString('en-IN')}
+              </div>
 
-        <div className="mt-5">
+              <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mt-2 min-h-10">
+                {item.title}
+              </h3>
 
-          <div className="text-3xl font-bold text-gray-900">
-            {(count ?? 0).toLocaleString('en-IN')}
-          </div>
+              <Link
+                href={item.link}
+                className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2 inline-flex items-center gap-1`}
+              >
+                {item.actionLabel}
+                <ArrowRight className="h-3 w-3" />
+              </Link>
 
-          <h3 className="text-base font-semibold text-gray-800 mt-2">
-            {title}
-          </h3>
+            </div>
+          );
+        })}
 
-          <p className="text-sm text-gray-500 mt-1 min-h-10">
-            {description}
-          </p>
+      </div>
 
-        </div>
-
-        <div className={`mt-5 pt-4 border-t flex items-center justify-between ${color}`}>
-
-          <span className="text-sm font-semibold">
-            {actionLabel}
-          </span>
-
-          <ArrowRight className="h-4 w-4" />
-
-        </div>
-
-      </CardContent>
-
-    </Card>
-  </Link>
+    </CardContent>
+  </Card>
 );
 
 // ======================================================
-// REUSABLE CONSUMER / ORDER STAT CARD
+// CONSUMER / ORDER STAT CARD
 // ======================================================
+
 
 const StatCard = ({
   title,
@@ -155,147 +148,82 @@ const StatCard = ({
   data: DashboardStats['consumers'];
   detailLink: string;
 }) => (
-  <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.02]">
-
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-
-      <CardTitle className="text-sm font-medium text-gray-600">
+  <div className="space-y-4">
+    <div>
+      <h2 className="text-xl font-semibold text-gray-900">
         {title}
-      </CardTitle>
+      </h2>
+      <p className="text-sm text-gray-500 mt-1">
+        Monitor new consumer registrations.
+      </p>
+    </div>
 
-      <Icon className="h-4 w-4 text-blue-600" />
+    <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+      <CardContent className="p-5 sm:p-6">
+        <div className="grid grid-cols-4 divide-x divide-gray-20">
 
-    </CardHeader>
+          {[
+            {
+              label: 'Today',
+              count: data?.today ?? 0,
+              color: 'text-blue-600',
+              bgColor: 'bg-blue-100',
+              action: 'View Today'
+            },
+            {
+              label: 'This Week',
+              count: data?.thisWeek ?? 0,
+              color: 'text-green-600',
+              bgColor: 'bg-green-100',
+              action: 'View This Week'
+            },
+            {
+              label: 'Last Week',
+              count: data?.lastWeek ?? 0,
+              color: 'text-orange-600',
+              bgColor: 'bg-orange-100',
+              action: 'View Last Week'
+            },
+            {
+              label: 'This Month',
+              count: data?.thisMonth ?? 0,
+              color: 'text-purple-600',
+              bgColor: 'bg-purple-100',
+              action: 'View This Month'
+            }
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="px-2 sm:px-5 flex flex-col items-center text-center"
+            >
+              <div className={`p-2 sm:p-3 rounded-xl ${item.bgColor}`}>
+                <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${item.color}`} />
+              </div>
 
-    <CardContent>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900 mt-3">
+                {item.count.toLocaleString('en-IN')}
+              </div>
 
-      <div className="space-y-4">
+              <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mt-2 min-h-10">
+                {item.label}
+              </h3>
 
-        <div className="text-2xl font-bold text-gray-900">
-          {data.today}
+              <Link
+                href={detailLink}
+                className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2 inline-flex items-center gap-1`}
+              >
+                {item.action}
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          ))}
+
         </div>
-
-        <div className="text-xs text-gray-500 mb-4">
-          Today
-        </div>
-
-        <div className="grid grid-cols-3 gap-4 text-center">
-
-          <div>
-            <div className="text-lg font-semibold text-gray-800">
-              {data.thisWeek}
-            </div>
-            <div className="text-xs text-gray-500">
-              This Week
-            </div>
-          </div>
-
-          <div>
-            <div className="text-lg font-semibold text-gray-600">
-              {data.lastWeek}
-            </div>
-            <div className="text-xs text-gray-500">
-              Last Week
-            </div>
-          </div>
-
-          <div>
-            <div className="text-lg font-semibold text-blue-600">
-              {data.thisMonth}
-            </div>
-            <div className="text-xs text-gray-500">
-              This Month
-            </div>
-          </div>
-
-        </div>
-
-        <Link href={detailLink}>
-          <Button
-            variant="outline"
-            className="w-full mt-4 hover:bg-blue-50 hover:border-blue-200 transition-colors"
-          >
-            <Eye className="w-4 h-4 mr-2" />
-            View Details
-            <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        </Link>
-
-      </div>
-
-    </CardContent>
-
-  </Card>
+      </CardContent>
+    </Card>
+  </div>
 );
 
-// ======================================================
-// ORDER STATUS CARD
-// ======================================================
-
-const OrderStatusCard = ({
-  title,
-  count,
-  description,
-  icon: Icon,
-  color,
-  bgColor,
-  link
-}: {
-  title: string;
-  count: number;
-  description: string;
-  icon: any;
-  color: string;
-  bgColor: string;
-  link: string;
-}) => (
-  <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-
-    <CardContent className="p-5">
-
-      <div className="flex items-center justify-between">
-
-        <div className={`p-3 rounded-xl ${bgColor}`}>
-          <Icon className={`h-6 w-6 ${color}`} />
-        </div>
-
-        <Badge variant="outline">
-          Orders
-        </Badge>
-
-      </div>
-
-      <div className="mt-4">
-
-        <div className="text-3xl font-bold text-gray-900">
-          {count ?? 0}
-        </div>
-
-        <h3 className="text-sm font-semibold text-gray-800 mt-1">
-          {title}
-        </h3>
-
-        <p className="text-xs text-gray-500 mt-1">
-          {description}
-        </p>
-
-      </div>
-
-      <Link href={link}>
-        <Button
-          variant="outline"
-          className="w-full mt-5"
-        >
-          <Eye className="w-4 h-4 mr-2" />
-          View Orders
-          <ArrowRight className="w-4 h-4 ml-2" />
-        </Button>
-      </Link>
-
-    </CardContent>
-
-  </Card>
-);
 
 // ======================================================
 // MAIN DASHBOARD
@@ -358,6 +286,7 @@ export default function DashboardPage() {
       } catch (error) {
 
         console.error('Error fetching dashboard:', error);
+        setStats(null);
 
       } finally {
 
@@ -369,7 +298,7 @@ export default function DashboardPage() {
 
     fetchStats();
 
-  }, []);
+  }, [baseUrl]);
 
   // ====================================================
   // CURRENT DATE
@@ -383,7 +312,7 @@ export default function DashboardPage() {
   });
 
   // ====================================================
-  // LOADING SCREEN
+  // LOADING SKELETON
   // ====================================================
 
   if (isLoading) {
@@ -402,55 +331,52 @@ export default function DashboardPage() {
 
               <div className="flex items-center space-x-2 text-gray-500">
                 <Calendar className="h-4 w-4" />
-                <span className="text-sm">
-                  {currentDate}
-                </span>
+                <span className="text-sm">{currentDate}</span>
               </div>
 
             </div>
 
-            {/* LOADING SKELETON */}
+            {/* MANAGEMENT CARDS SKELETON */}
 
-            <div className="space-y-4">
+            {[1, 2].map((section) => (
+              <div key={section} className="space-y-4">
 
-              <div className="h-6 w-64 bg-gray-200 rounded animate-pulse" />
+                <div className="h-6 w-64 bg-gray-200 rounded animate-pulse" />
 
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                <Card className="bg-white border-0 shadow-lg">
+                  <CardContent className="p-6">
 
-                {[1, 2, 3].map((i) => (
-                  <Card
-                    key={i}
-                    className="bg-white border-0 shadow-lg"
-                  >
-                    <CardContent className="p-6 space-y-4">
+                    <div className="grid grid-cols-3 divide-x divide-gray-200">
 
-                      <div className="h-12 w-12 bg-gray-200 rounded-xl animate-pulse" />
+                      {[1, 2, 3].map((item) => (
+                        <div
+                          key={item}
+                          className="px-3 flex flex-col items-center gap-3"
+                        >
+                          <div className="h-12 w-12 bg-gray-200 rounded-xl animate-pulse" />
+                          <div className="h-9 w-20 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-5 w-24 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-4 w-28 bg-gray-200 rounded animate-pulse" />
+                        </div>
+                      ))}
 
-                      <div className="h-9 w-24 bg-gray-200 rounded animate-pulse" />
+                    </div>
 
-                      <div className="h-5 w-40 bg-gray-200 rounded animate-pulse" />
-
-                      <div className="h-4 w-full bg-gray-200 rounded animate-pulse" />
-
-                      <div className="h-10 w-full bg-gray-200 rounded animate-pulse" />
-
-                    </CardContent>
-                  </Card>
-                ))}
+                  </CardContent>
+                </Card>
 
               </div>
+            ))}
 
-            </div>
+            {/* STAT CARDS SKELETON */}
 
-            {/* OTHER CARDS LOADING */}
+            <div className="grid gap-6 md:grid-cols-2">
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-
-              {[1, 2, 3].map((i) => (
+              {[1, 2].map((i) => (
                 <Card key={i} className="bg-white border-0 shadow-lg">
                   <CardContent className="p-6 space-y-3">
                     <div className="h-5 bg-gray-200 rounded animate-pulse" />
-                    <div className="h-9 bg-gray-200 rounded animate-pulse" />
+                    <div className="h-9 w-24 bg-gray-200 rounded animate-pulse" />
                     <div className="h-20 bg-gray-200 rounded animate-pulse" />
                   </CardContent>
                 </Card>
@@ -486,125 +412,86 @@ export default function DashboardPage() {
             </h1>
 
             <div className="flex items-center space-x-2 text-gray-500">
-
               <Calendar className="h-4 w-4" />
-
-              <span className="text-sm">
-                {currentDate}
-              </span>
-
+              <span className="text-sm">{currentDate}</span>
             </div>
 
           </div>
 
           {/* =================================================
-              FREELANCER MANAGEMENT OVERVIEW
+              FREELANCER MANAGEMENT
           ================================================= */}
 
           {stats && (
-
             <div className="space-y-4">
 
-              <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Freelancer Management
+                </h2>
 
-                <div>
-                  <h2 className="text-xl font-semibold text-gray-900">
-                    Freelancer Management
-                  </h2>
-
-                  <p className="text-sm text-gray-500 mt-1">
-                    Monitor freelancer onboarding and profile approval requests.
-                  </p>
-                </div>
-
-                <Link href="/freelancer-details">
-                  <Button variant="outline" size="sm">
-                    All Freelancers
-                    <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </Link>
-
+                <p className="text-sm text-gray-500 mt-1">
+                  Monitor freelancer onboarding and profile approval requests.
+                </p>
               </div>
 
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-
-                {/* TOTAL ONBOARDED */}
-
-                <FreelancerOverviewCard
-                  title="Total Onboarded"
-                  count={stats.freelancers?.totalOnboarded ?? 0}
-                  description="Freelancers successfully onboarded and active on the platform."
-                  icon={Users}
-                  color="text-blue-600"
-                  bgColor="bg-blue-100"
-                  link="/freelancer-details"
-                  actionLabel="View Freelancers"
-                />
-
-                {/* PENDING ONBOARDING */}
-
-                <FreelancerOverviewCard
-                  title="Pending Onboarding"
-                  count={stats.freelancers?.pendingOnboarding ?? 0}
-                  description="New freelancer registrations awaiting admin approval."
-                  icon={UserPlus}
-                  color="text-orange-600"
-                  bgColor="bg-orange-100"
-                  link="/consultant-onboarding"
-                  actionLabel="Review Onboarding"
-                />
-
-                {/* PROFILE UPDATE REQUESTS */}
-
-                <FreelancerOverviewCard
-                  title="Profile Update Requests"
-                  count={stats.freelancers?.pendingProfileUpdates ?? 0}
-                  description="Existing freelancers waiting for approval of their updated profiles."
-                  icon={UserRoundPen}
-                  color="text-purple-600"
-                  bgColor="bg-purple-100"
-                  link="/profile-updates"
-                  actionLabel="Review Profile Updates"
-                />
-
-              </div>
+              <ManagementSummaryCard
+                items={[
+                  {
+                    title: 'Total Onboarded',
+                    count: stats.freelancers?.totalOnboarded ?? 0,
+                    icon: Users,
+                    color: 'text-blue-600',
+                    bgColor: 'bg-blue-100',
+                    link: '/freelancer-details',
+                    actionLabel: 'View Freelancers'
+                  },
+                  {
+                    title: 'Pending Onboarding',
+                    count: stats.freelancers?.pendingOnboarding ?? 0,
+                    icon: UserPlus,
+                    color: 'text-orange-600',
+                    bgColor: 'bg-orange-100',
+                    link: '/consultant-onboarding',
+                    actionLabel: 'Review Onboarding'
+                  },
+                  {
+                    title: 'Profile Update Requests',
+                    count: stats.freelancers?.pendingProfileUpdates ?? 0,
+                    icon: UserRoundPen,
+                    color: 'text-purple-600',
+                    bgColor: 'bg-purple-100',
+                    link: '/profile-updates',
+                    actionLabel: 'Review Updates'
+                  }
+                ]}
+              />
 
             </div>
-
           )}
 
+
           {/* =================================================
-              CONSUMER AND ORDER STATISTICS
-          ================================================= */}
+    CONSUMER STATISTICS
+================================================= */}
 
           {stats && (
-
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-2">
-
               <StatCard
                 title="New Consumers"
                 icon={UserCheck}
                 data={stats.consumers}
                 detailLink="/consumer-details"
               />
-
-              <StatCard
-                title="Orders Placed"
-                icon={ShoppingCart}
-                data={stats.orders}
-                detailLink="/order-details"
-              />
-
             </div>
-
           )}
 
+
           {/* =================================================
-              ORDER MANAGEMENT OVERVIEW
+              ORDER MANAGEMENT
           ================================================= */}
 
           {stats && (
-
             <div className="space-y-4">
 
               <div className="flex items-center justify-between">
@@ -615,61 +502,47 @@ export default function DashboardPage() {
                   </h2>
 
                   <p className="text-sm text-gray-500 mt-1">
-                    Monitor orders based on their current status
+                    Monitor orders based on their current status.
                   </p>
                 </div>
 
-                <Link href="/order-details">
-                  <Button variant="outline" size="sm">
-                    All Orders
-                    <ArrowRight className="w-4 h-4 ml-2" />
-                  </Button>
-                </Link>
+
 
               </div>
 
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-
-                {/* UNASSIGNED ORDERS */}
-
-                <OrderStatusCard
-                  title="Unassigned Orders"
-                  count={stats.orderStatus?.unassigned ?? 0}
-                  description="Awaiting service provider assignment"
-                  icon={ClipboardList}
-                  color="text-yellow-600"
-                  bgColor="bg-yellow-100"
-                  link="/order-details?status=unassigned"
-                />
-
-                {/* OPEN ORDERS */}
-
-                <OrderStatusCard
-                  title="Open Orders"
-                  count={stats.orderStatus?.open ?? 0}
-                  description="Assigned to providers or currently being handled by them."
-                  icon={Clock}
-                  color="text-blue-600"
-                  bgColor="bg-blue-100"
-                  link="/order-details?status=open"
-                />
-
-                {/* COMPLETED ORDERS */}
-
-                <OrderStatusCard
-                  title="Completed Orders"
-                  count={stats.orderStatus?.completed ?? 0}
-                  description="Orders that have been completed"
-                  icon={CheckCircle}
-                  color="text-green-600"
-                  bgColor="bg-green-100"
-                  link="/order-details?status=completed"
-                />
-
-              </div>
+              <ManagementSummaryCard
+                items={[
+                  {
+                    title: 'Unassigned Orders',
+                    count: stats.orderStatus?.unassigned ?? 0,
+                    icon: ClipboardList,
+                    color: 'text-yellow-600',
+                    bgColor: 'bg-yellow-100',
+                    link: '/order-details?status=unassigned',
+                    actionLabel: 'View Unassigned'
+                  },
+                  {
+                    title: 'Open Orders',
+                    count: stats.orderStatus?.open ?? 0,
+                    icon: Clock,
+                    color: 'text-blue-600',
+                    bgColor: 'bg-blue-100',
+                    link: '/order-details?status=open',
+                    actionLabel: 'View Open Orders'
+                  },
+                  {
+                    title: 'Completed Orders',
+                    count: stats.orderStatus?.completed ?? 0,
+                    icon: CheckCircle,
+                    color: 'text-green-600',
+                    bgColor: 'bg-green-100',
+                    link: '/order-details?status=completed',
+                    actionLabel: 'View Completed'
+                  }
+                ]}
+              />
 
             </div>
-
           )}
 
           {/* =================================================
@@ -697,85 +570,65 @@ export default function DashboardPage() {
                 {/* FREELANCER ONBOARDING */}
 
                 <Link href="/freelancer-onboarding">
-
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-orange-50 hover:border-orange-200"
                   >
-
                     <div className="text-center">
                       <UserPlus className="h-6 w-6 mx-auto mb-1 text-orange-600" />
-
                       <div className="text-sm font-medium">
                         Freelancer Onboarding
                       </div>
                     </div>
-
                   </Button>
-
                 </Link>
 
                 {/* PROFILE UPDATE APPROVAL */}
 
                 <Link href="/freelancer-profile-approval">
-
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-purple-50 hover:border-purple-200"
                   >
-
                     <div className="text-center">
                       <FileCheck className="h-6 w-6 mx-auto mb-1 text-purple-600" />
-
                       <div className="text-sm font-medium">
                         Profile Update Requests
                       </div>
                     </div>
-
                   </Button>
-
                 </Link>
 
                 {/* REFUND REQUESTS */}
 
                 <Link href="/cancelled-orders">
-
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-blue-50 hover:border-blue-200"
                   >
-
                     <div className="text-center">
                       <ShoppingCart className="h-6 w-6 mx-auto mb-1 text-blue-600" />
-
                       <div className="text-sm font-medium">
                         Refund Requests
                       </div>
                     </div>
-
                   </Button>
-
                 </Link>
 
                 {/* WITHDRAWAL REQUESTS */}
 
                 <Link href="/withdrawal-requests">
-
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-green-50 hover:border-green-200"
                   >
-
                     <div className="text-center">
                       <Banknote className="h-6 w-6 mx-auto mb-1 text-green-600" />
-
                       <div className="text-sm font-medium">
                         Withdrawal Requests
                       </div>
                     </div>
-
                   </Button>
-
                 </Link>
 
               </div>
