@@ -137,6 +137,7 @@ const ManagementSummaryCard = ({
 // ======================================================
 
 
+
 const StatCard = ({
   title,
   icon: Icon,
@@ -160,10 +161,11 @@ const StatCard = ({
 
     <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
       <CardContent className="p-5 sm:p-6">
-        <div className="grid grid-cols-4 divide-x divide-gray-20">
+        <div className="grid grid-cols-4 divide-x divide-gray-200">
 
           {[
             {
+              key: 'today',
               label: 'Today',
               count: data?.today ?? 0,
               color: 'text-blue-600',
@@ -171,6 +173,7 @@ const StatCard = ({
               action: 'View Today'
             },
             {
+              key: 'this-week',
               label: 'This Week',
               count: data?.thisWeek ?? 0,
               color: 'text-green-600',
@@ -178,6 +181,7 @@ const StatCard = ({
               action: 'View This Week'
             },
             {
+              key: 'last-week',
               label: 'Last Week',
               count: data?.lastWeek ?? 0,
               color: 'text-orange-600',
@@ -185,6 +189,7 @@ const StatCard = ({
               action: 'View Last Week'
             },
             {
+              key: 'this-month',
               label: 'This Month',
               count: data?.thisMonth ?? 0,
               color: 'text-purple-600',
@@ -193,7 +198,7 @@ const StatCard = ({
             }
           ].map((item) => (
             <div
-              key={item.label}
+              key={item.key}
               className="px-2 sm:px-5 flex flex-col items-center text-center"
             >
               <div className={`p-2 sm:p-3 rounded-xl ${item.bgColor}`}>
@@ -209,7 +214,7 @@ const StatCard = ({
               </h3>
 
               <Link
-                href={detailLink}
+                href={`${detailLink}?period=${item.key}`}
                 className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2 inline-flex items-center gap-1`}
               >
                 {item.action}
@@ -223,6 +228,7 @@ const StatCard = ({
     </Card>
   </div>
 );
+
 
 
 // ======================================================

@@ -1,5 +1,5 @@
 'use client';
-
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect, useMemo } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -35,78 +35,28 @@ interface Consumer {
   profileImage: string;
   joinedDate: string;
   lastActive: string;
+  lastOrderDate: string | null;
   status: 'active' | 'inactive' | 'suspended';
   totalOrders: number;
+  cancelledOrders: number;
   totalSpent: number;
-  averageOrderValue: number;
-
+  addresses: DeliveryAddress[];
 }
-
-// Mock data
-const mockConsumers: Consumer[] = [
-  {
-    id: '1',
-    name: 'Jennifer Smith',
-    email: 'jennifer.smith@email.com',
-    phone: '+1-555-0201',
-    location: 'Los Angeles, USA',
-    profileImage: 'https://images.pexels.com/photos/3785077/pexels-photo-3785077.jpeg?auto=compress&cs=tinysrgb&w=300',
-    joinedDate: '2025-06-15',
-    lastActive: '2025-06-16',
-    status: 'active',
-    totalOrders: 12,
-    totalSpent: 3450,
-    averageOrderValue: 287.5,
-
-  },
-  {
-    id: '2',
-    name: 'Robert Johnson',
-    email: 'robert.j@email.com',
-    phone: '+1-555-0202',
-    location: 'Chicago, USA',
-    profileImage: 'https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?auto=compress&cs=tinysrgb&w=300',
-    joinedDate: '2025-06-14',
-    lastActive: '2025-06-16',
-    status: 'active',
-    totalOrders: 8,
-    totalSpent: 1890,
-    averageOrderValue: 236.25,
-
-  },
-  {
-    id: '3',
-    name: 'Lisa Chen',
-    email: 'lisa.chen@email.com',
-    phone: '+1-555-0203',
-    location: 'Boston, USA',
-    profileImage: 'https://images.pexels.com/photos/3763188/pexels-photo-3763188.jpeg?auto=compress&cs=tinysrgb&w=300',
-    joinedDate: '2025-06-13',
-    lastActive: '2025-06-15',
-    status: 'active',
-    totalOrders: 15,
-    totalSpent: 4200,
-    averageOrderValue: 280,
-
-  },
-  {
-    id: '4',
-    name: 'David Wilson',
-    email: 'david.wilson@email.com',
-    phone: '+1-555-0204',
-    location: 'Miami, USA',
-    profileImage: 'https://images.pexels.com/photos/2182970/pexels-photo-2182970.jpeg?auto=compress&cs=tinysrgb&w=300',
-    joinedDate: '2025-06-12',
-    lastActive: '2025-06-14',
-    status: 'inactive',
-    totalOrders: 5,
-    totalSpent: 950,
-    averageOrderValue: 190,
-
-  }
-];
-
+interface DeliveryAddress {
+  addressId: number;
+  contactname: string;
+  phone: string;
+  addressname: string;
+  address1: string;
+  address2: string | null;
+  pincode: string;
+  location: string;
+  isdeleted: number;
+}
 export default function ConsumerDetailsPage() {
+  const searchParams = useSearchParams();
+
+  const periodParam = searchParams.get('period');
   const [consumers, setConsumers] = useState<Consumer[]>([]);
   const [selectedConsumer, setSelectedConsumer] = useState<Consumer | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,7 +64,9 @@ export default function ConsumerDetailsPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
 
   // 🔥 PERIOD FILTERING STATE - THIS CONTROLS THE TIME PERIOD
-  const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>('this-month');
+  const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>(
+    (periodParam as TimePeriod) || 'this-month'
+  );
   const [customDateRange, setCustomDateRange] = useState<{ from?: Date; to?: Date }>({});
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -143,7 +95,18 @@ export default function ConsumerDetailsPage() {
       const data = await response.json();
 
       if (response.ok && data.success && Array.isArray(data.data)) {
-        setConsumers(data.data);
+        setConsumers(
+          data.data.map((consumer: any) => ({
+            ...consumer,
+            addresses:
+              typeof consumer.addresses === 'string'
+                ? JSON.parse(consumer.addresses)
+                : consumer.addresses || [],
+            totalOrders: Number(consumer.totalOrders) || 0,
+            cancelledOrders: Number(consumer.cancelledOrders) || 0,
+            totalSpent: Number(consumer.totalSpent) || 0
+          }))
+        );
 
       } else {
         console.error('Failed to fetch consultants:', data.message || 'Unknown error');
@@ -158,7 +121,21 @@ export default function ConsumerDetailsPage() {
       setIsLoading(false);
     }
   };
+  useEffect(() => {
+    const validPeriods: TimePeriod[] = [
+      'today',
+      'yesterday',
+      'this-week',
+      'last-week',
+      'this-month',
+      'last-month',
+      'custom'
+    ];
 
+    if (periodParam && validPeriods.includes(periodParam as TimePeriod)) {
+      setSelectedPeriod(periodParam as TimePeriod);
+    }
+  }, [periodParam]);
   useEffect(() => {
     if (selectedPeriod === 'custom' && (!customDateRange.from || !customDateRange.to)) {
       return; // wait for full date selection
@@ -413,76 +390,247 @@ export default function ConsumerDetailsPage() {
             </Card>
           )}
 
+
+
           {/* Detail Modal */}
-          <Dialog open={!!selectedConsumer} onOpenChange={() => setSelectedConsumer(null)}>
-            <DialogContent className="sm:max-w-2xl">
+          <Dialog
+            open={!!selectedConsumer}
+            onOpenChange={() => setSelectedConsumer(null)}
+          >
+            <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+
               <DialogHeader>
-                <DialogTitle>Consumer Profile</DialogTitle>
+                <DialogTitle>Customer Profile</DialogTitle>
                 <DialogDescription>
-                  Detailed information about the consumer
+                  Customer information, order statistics and delivery addresses
                 </DialogDescription>
               </DialogHeader>
 
               {selectedConsumer && (
-                <div className="space-y-6">
-                  <div className="flex items-center space-x-4">
+                <div className="space-y-5">
+
+                  {/* Customer Information */}
+                  <div className="flex items-center gap-4">
                     <img
                       src={selectedConsumer.profileImage}
                       alt={selectedConsumer.name}
                       className="w-20 h-20 rounded-full object-cover border-2 border-gray-200"
                     />
-                    <div>
-                      <h3 className="text-xl font-semibold text-gray-900">{selectedConsumer.name}</h3>
-                      <p className="text-gray-600">{selectedConsumer.email}</p>
-                      <p className="text-gray-600">{selectedConsumer.phone}</p>
-                      <p className="text-sm text-gray-500">{selectedConsumer.location}</p>
 
+                    <div className="space-y-1">
+                      <h3 className="text-xl font-semibold text-gray-900">
+                        {selectedConsumer.name}
+                      </h3>
+
+                      <p className="text-sm text-gray-600 flex items-center gap-2">
+                        <Mail className="w-4 h-4" />
+                        {selectedConsumer.email}
+                      </p>
+
+                      <p className="text-sm text-gray-600 flex items-center gap-2">
+                        <Phone className="w-4 h-4" />
+                        {selectedConsumer.phone}
+                      </p>
+
+                      <p className="text-sm text-gray-500 flex items-center gap-2">
+                        <MapPin className="w-4 h-4" />
+                        {selectedConsumer.location || 'Location not available'}
+                      </p>
+
+                      {getStatusBadge(selectedConsumer.status)}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-blue-50 p-4 rounded-lg">
-                      <h4 className="font-medium text-gray-900 mb-2">Order Statistics</h4>
-                      <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Total Orders:</span>
-                          <span className="font-medium">{selectedConsumer.totalOrders}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Total Spent:</span>
-                          <span className="font-medium">₹{selectedConsumer.totalSpent.toLocaleString()}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Avg Order Value:</span>
-                          <span className="font-medium"> ₹ {(Number(selectedConsumer.averageOrderValue) || 0).toFixed(2)}</span>
-                        </div>
+                  {/* Order Statistics */}
+                  <div className="bg-blue-50 p-4 rounded-lg space-y-3">
+
+                    <h4 className="font-semibold text-gray-900">
+                      Order Statistics
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-3">
+
+                      <div className="bg-white rounded-lg p-3">
+                        <p className="text-xs text-gray-500">
+                          Total Orders
+                        </p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          {selectedConsumer.totalOrders}
+                        </p>
                       </div>
+
+                      <div className="bg-white rounded-lg p-3">
+                        <p className="text-xs text-gray-500">
+                          Cancelled Orders
+                        </p>
+                        <p className="text-2xl font-bold text-red-600">
+                          {selectedConsumer.cancelledOrders}
+                        </p>
+                      </div>
+
+                      <div className="bg-white rounded-lg p-3 col-span-2">
+                        <p className="text-xs text-gray-500">
+                          Total Amount Spent
+                        </p>
+                        <p className="text-2xl font-bold text-green-700">
+                          ₹{Number(selectedConsumer.totalSpent).toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                          })}
+                        </p>
+                      </div>
+
                     </div>
 
-                    <div className="bg-green-50 p-4 rounded-lg">
-                      <h4 className="font-medium text-gray-900 mb-2">Account Activity</h4>
-                      <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Joined:</span>
-                          <span>{new Date(selectedConsumer.joinedDate).toLocaleDateString()}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Last Active:</span>
-                          <span>{new Date(selectedConsumer.lastActive).toLocaleDateString()}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500">Status:</span>
-                          {getStatusBadge(selectedConsumer.status)}
-                        </div>
-                      </div>
+                    <div className="flex justify-between text-sm pt-1">
+                      <span className="text-gray-600">
+                        Last Order Date
+                      </span>
+
+                      <span className="font-medium text-gray-900">
+                        {selectedConsumer.lastOrderDate
+                          ? new Date(
+                            selectedConsumer.lastOrderDate + 'T00:00:00'
+                          ).toLocaleDateString('en-IN')
+                          : 'No orders yet'}
+                      </span>
                     </div>
+
                   </div>
 
+                  {/* Account Activity */}
+                  <div className="bg-green-50 p-4 rounded-lg space-y-3">
+
+                    <h4 className="font-semibold text-gray-900">
+                      Account Activity
+                    </h4>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">
+                        Joined Date
+                      </span>
+
+                      <span className="font-medium">
+                        {selectedConsumer.joinedDate
+                          ? new Date(
+                            selectedConsumer.joinedDate + 'T00:00:00'
+                          ).toLocaleDateString('en-IN')
+                          : '-'}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">
+                        Account Status
+                      </span>
+
+                      {getStatusBadge(selectedConsumer.status)}
+                    </div>
+
+                  </div>
+
+                  {/* Delivery Addresses */}
+                  <div className="space-y-3">
+
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-semibold text-gray-900">
+                        Delivery Addresses
+                      </h4>
+
+                      <Badge variant="outline">
+                        {selectedConsumer.addresses?.length || 0} Addresses
+                      </Badge>
+                    </div>
+
+                    {selectedConsumer.addresses?.length > 0 ? (
+
+                      <div className="space-y-3">
+
+                        {selectedConsumer.addresses.map((address) => (
+
+                          <div
+                            key={address.addressId}
+                            className={`border rounded-lg p-4 space-y-2 ${Number(address.isdeleted) === 1
+                              ? 'bg-gray-50 opacity-70'
+                              : 'bg-white'
+                              }`}
+                          >
+
+                            {/* Address Heading */}
+                            <div className="flex items-center justify-between">
+
+                              <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-blue-600" />
+
+                                <h5 className="font-semibold text-gray-900">
+                                  {address.addressname || 'Delivery Address'}
+                                </h5>
+                              </div>
+
+                              <Badge
+                                variant={
+                                  Number(address.isdeleted) === 1
+                                    ? 'secondary'
+                                    : 'default'
+                                }
+                              >
+                                {Number(address.isdeleted) === 1
+                                  ? 'Deleted'
+                                  : 'Active'}
+                              </Badge>
+
+                            </div>
+
+                            {/* Contact Information */}
+                            <p className="text-sm font-medium text-gray-800">
+                              {address.contactname}
+                            </p>
+
+                            <p className="text-sm text-gray-600 flex items-center gap-2">
+                              <Phone className="w-3 h-3" />
+                              {address.phone}
+                            </p>
+
+                            {/* Full Address */}
+                            <div className="text-sm text-gray-600 leading-relaxed">
+
+                              {[
+                                address.address1,
+                                address.address2,
+                                address.location,
+                                address.pincode
+                              ]
+                                .filter(Boolean)
+                                .join(', ')}
+
+                            </div>
+
+                          </div>
+
+                        ))}
+
+                      </div>
+
+                    ) : (
+
+                      <div className="border rounded-lg p-6 text-center">
+                        <MapPin className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+
+                        <p className="text-sm text-gray-500">
+                          No delivery addresses available.
+                        </p>
+                      </div>
+
+                    )}
+
+                  </div>
 
                 </div>
               )}
+
             </DialogContent>
           </Dialog>
+
         </div>
       </AdminLayout>
     </ProtectedRoute>
