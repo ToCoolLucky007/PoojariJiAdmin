@@ -1,5 +1,6 @@
 'use client';
 import { Phone } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
 import { UserX } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
@@ -55,6 +56,10 @@ interface Order {
   freelancerName: string;
   freelancerPhonenumber: string;
   freelancerEmail: string;
+  freelancerAddress?: string;
+  freelancerCity?: string;
+  freelancerState?: string;
+  freelancerZipcode?: string;
   serviceId: number;
   serviceName: string;
   category: string;
@@ -80,6 +85,10 @@ interface Freelancer {
   phonenumber: string;
   experience: number;
   sex: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zipcode?: string;
 }
 
 
@@ -111,7 +120,16 @@ export default function OrderDetailsPage() {
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriod>('this-month');
   const [customDateRange, setCustomDateRange] = useState<{ from?: Date; to?: Date }>({});
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-
+  const formatAddress = (
+    address?: string,
+    city?: string,
+    state?: string,
+    zipcode?: string
+  ) => {
+    return [address, city, state, zipcode]
+      .filter(value => value && value.trim())
+      .join(', ');
+  };
 
   const handleRemoveFreelancer = async () => {
     if (!assignOrder) return;
@@ -894,6 +912,22 @@ export default function OrderDetailsPage() {
                                 : 'Phone unavailable'}
                             </div>
 
+                            {/* Freelancer Address */}
+                            <div className="flex items-start gap-2 text-gray-600 sm:col-span-2">
+                              <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" />
+                              <div>
+                                <span className="font-medium text-gray-700">Address: </span>
+                                <span>
+                                  {formatAddress(
+                                    freelancer.address,
+                                    freelancer.city,
+                                    freelancer.state,
+                                    freelancer.zipcode
+                                  ) || 'Address not available'}
+                                </span>
+                              </div>
+                            </div>
+
                           </div>
                         </div>
 
@@ -1131,7 +1165,24 @@ export default function OrderDetailsPage() {
                                 {selectedOrder.freelancerEmail}
                               </span>
                             </div>
+                            {/* Freelancer Address */}
+                            <div className="pt-2 border-t border-green-200">
+                              <div className="flex items-start gap-2">
+                                <MapPin className="w-4 h-4 mt-0.5 text-green-600 shrink-0" />
 
+                                <div>
+                                  <p className="text-gray-500 mb-1">Address:</p>
+                                  <p className="font-medium text-gray-800">
+                                    {formatAddress(
+                                      selectedOrder.freelancerAddress,
+                                      selectedOrder.freelancerCity,
+                                      selectedOrder.freelancerState,
+                                      selectedOrder.freelancerZipcode
+                                    ) || 'Address not available'}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
                             <div className="flex justify-between">
                               <span className="text-gray-500">Status:</span>
                               <span className="font-medium text-green-600">

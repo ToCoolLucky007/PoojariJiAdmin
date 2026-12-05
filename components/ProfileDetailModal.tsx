@@ -40,6 +40,10 @@ interface ProfileData {
     name: string;
     email: string;
     phone: string;
+    address?: string;
+    city?: string;
+    state?: string;
+    zipcode?: string;
     profileImage: string;
     identificationNumber: string;
     pan: string;
@@ -255,6 +259,51 @@ export default function ProfileDetailModal({
                                 </div>
                             </div>
                         )}
+                        {/* Address Section */}
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <h4 className="font-semibold text-gray-900 mb-3 flex items-center">
+                                <MapPin className="w-4 h-4 mr-2 text-blue-600" />
+                                Address Details
+                            </h4>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <p className="text-xs text-gray-500 mb-1">
+                                        Address
+                                    </p>
+                                    <p className="text-sm font-medium text-gray-900">
+                                        {profile.address || 'Not provided'}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className="text-xs text-gray-500 mb-1">
+                                        City
+                                    </p>
+                                    <p className="text-sm font-medium text-gray-900">
+                                        {profile.city || 'Not provided'}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className="text-xs text-gray-500 mb-1">
+                                        State
+                                    </p>
+                                    <p className="text-sm font-medium text-gray-900">
+                                        {profile.state || 'Not provided'}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className="text-xs text-gray-500 mb-1">
+                                        PIN Code
+                                    </p>
+                                    <p className="text-sm font-medium text-gray-900">
+                                        {profile.zipcode || 'Not provided'}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                         {/* About/Bio Section */}
                         {(profile.about || profile.bio) && (
                             <div>

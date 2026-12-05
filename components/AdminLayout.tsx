@@ -1,6 +1,6 @@
 'use client';
 import { Role } from '@/types/auth';
-import { Key } from 'lucide-react';
+import { Globe, Key } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -88,6 +88,7 @@ const navigation: NavigationItem[] = [
       { name: 'Manage Items', href: '/items', icon: Package, roles: ['admin'] },
       { name: 'Manage Prices', href: '/tier-pricing', icon: IndianRupee, roles: ['admin'] },
       { name: 'Service Items', href: '/service-items', icon: Package, roles: ['admin'] },
+      { name: 'Location Mapping', href: '/location-mapping', icon: Globe, roles: ['admin'] },
     ]
   },
 ];
