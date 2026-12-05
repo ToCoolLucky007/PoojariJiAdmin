@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { toast } from 'sonner';
+
 import {
     Card,
     CardContent,
@@ -469,7 +469,7 @@ export default function LocationMappingPage() {
         try {
 
             const response = await fetch(
-                `${baseUrl}/api/admin/location-alias/status`,
+                `${baseUrl}/api/admin/location-alias/status/update`,
                 {
                     method: 'POST',
                     headers: getHeaders(),
