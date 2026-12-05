@@ -575,7 +575,7 @@ export default function DashboardPage() {
 
                 {/* FREELANCER ONBOARDING */}
 
-                <Link href="/freelancer-onboarding">
+                <Link href="/consultant-onboarding">
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-orange-50 hover:border-orange-200"
@@ -591,7 +591,7 @@ export default function DashboardPage() {
 
                 {/* PROFILE UPDATE APPROVAL */}
 
-                <Link href="/freelancer-profile-approval">
+                <Link href="/profile-updates">
                   <Button
                     variant="outline"
                     className="w-full h-16 hover:bg-purple-50 hover:border-purple-200"

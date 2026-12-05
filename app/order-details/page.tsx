@@ -1,4 +1,5 @@
 'use client';
+import { Phone } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
 import { UserX } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
@@ -887,8 +888,10 @@ export default function OrderDetailsPage() {
                             </div>
 
                             <div className="flex items-center gap-2 text-gray-600">
-                              <User className="w-4 h-4" />
-                              {freelancer.phonenumber || 'Phone unavailable'}
+                              <Phone className="w-4 h-4" />
+                              {freelancer.phonenumber
+                                ? `+91-${freelancer.phonenumber}`
+                                : 'Phone unavailable'}
                             </div>
 
                           </div>
