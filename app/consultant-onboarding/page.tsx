@@ -90,54 +90,67 @@ export default function ConsultantOnboardingPage() {
 
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-  const fetchConsultants = async (page: number = 1, search: string = '', profile: string = '2') => {
+
+  const fetchConsultants = async (
+    page: number = 1,
+    search: string = '',
+    profile: string = '2'
+  ) => {
     try {
       setIsLoading(true);
 
       const token = localStorage.getItem('adminToken');
+
       if (!token) {
         console.warn('No admin token found');
         return;
       }
-      const [startDate, endDate] = [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], new Date().toISOString().split('T')[0]];
 
-      // Build query parameters
       const params = new URLSearchParams({
         page: page.toString(),
         limit: itemsPerPage.toString(),
-
-
-        search: search?.trim() || '',
+        search: search.trim(),
       });
-      const response = await fetch(`${baseUrl}/api/admin/consultants/onboarding/pending?${params.toString()}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+
+      const response = await fetch(
+        `${baseUrl}/api/admin/consultants/onboarding/pending?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          }
         }
-      });
+      );
 
       const data = await response.json();
 
-      if (response.ok && data.success && Array.isArray(data.data)) {
-        setConsultants(data.data);
-        setTotalCount(data.totalCount || data.data.length);
-        //setFilteredConsultants(data.data);
+      if (response.ok && data.success) {
+
+        setConsultants(Array.isArray(data.data) ? data.data : []);
+
+        // Get total records from pagination object
+        setTotalCount(data.pagination?.totalRecords || 0);
+
+        setCurrentPage(data.pagination?.page || page);
+
       } else {
-        console.error('Failed to fetch consultants:', data.message || 'Unknown error');
+        console.error('Failed to fetch consultants:', data.message);
+
         setConsultants([]);
-        setTotalCount(0);
-        //setFilteredConsultants([]);
+        setTotalCount(data.pagination?.totalRecords || 0);
       }
+
     } catch (error) {
       console.error('Error fetching consultants:', error);
       setConsultants([]);
       setTotalCount(0);
-      // setFilteredConsultants([]);
+
     } finally {
       setIsLoading(false);
     }
   };
+
 
   useEffect(() => {
 
@@ -146,13 +159,16 @@ export default function ConsultantOnboardingPage() {
   }, []);
 
   // Handle apply filters
+  // const handleApplyFilters = () => {
+  //   setSearchTerm(searchTerm);
+  //   setProfileFilter(profileFilter);
+  //   setCurrentPage(1);
+  //   fetchConsultants(1, searchTerm, profileFilter);
+  // };
   const handleApplyFilters = () => {
-    setSearchTerm(searchTerm);
-    setProfileFilter(profileFilter);
     setCurrentPage(1);
     fetchConsultants(1, searchTerm, profileFilter);
   };
-
   // Handle page change
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -162,9 +178,7 @@ export default function ConsultantOnboardingPage() {
   // Clear filters
   const handleClearFilters = () => {
     setSearchTerm('');
-    //setTempProfileFilter('pending');
-    setSearchTerm('');
-    setProfileFilter('pendin2g');
+    setProfileFilter('2');
     setCurrentPage(1);
     fetchConsultants(1, '', '2');
   };
@@ -253,8 +267,15 @@ export default function ConsultantOnboardingPage() {
 
   // Pagination calculations
   const totalPages = Math.ceil(totalCount / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage + 1;
-  const endIndex = Math.min(startIndex + itemsPerPage - 1, totalCount);
+
+  const startIndex = totalCount === 0
+    ? 0
+    : (currentPage - 1) * itemsPerPage + 1;
+
+  const endIndex = Math.min(
+    currentPage * itemsPerPage,
+    totalCount
+  );
 
   const getProfileBadge = (profile: string) => {
     switch (profile) {
@@ -276,7 +297,59 @@ export default function ConsultantOnboardingPage() {
         return <Badge variant="secondary" className="bg-orange-50 text-orange-700 border-orange-200"><FileCheck className="w-3 h-3 mr-1" /><Clock className="w-3 h-3 mr-1" /> Pending</Badge>;
     }
   };
+  const PaginationControls = () => (
+    totalPages > 1 && (
+      <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600">
+              Showing {startIndex} to {endIndex} of {totalCount} results
+              <span className="ml-2">
+                (Page {currentPage} of {totalPages})
+              </span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Previous
+              </Button>
 
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                const page = i + Math.max(1, currentPage - 2);
+                if (page > totalPages) return null;
+                return (
+                  <Button
+                    key={page}
+                    variant={currentPage === page ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handlePageChange(page)}
+                    className="w-8 h-8 p-0"
+                  >
+                    {page}
+                  </Button>
+                );
+              })}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                disabled={currentPage === totalPages}
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  );
   if (isLoading) {
     return (
       <ProtectedRoute>
@@ -368,6 +441,10 @@ export default function ConsultantOnboardingPage() {
           </Card>
 
           <div className="grid gap-4">
+            {/* Top Pagination */}
+            <PaginationControls />
+
+            {/* Consultant List */}
             {consultants.map((consultant) => (
               <Card key={consultant.id} className="bg-white/80 backdrop-blur-xl border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
                 <CardContent className="p-6">
@@ -423,55 +500,8 @@ export default function ConsultantOnboardingPage() {
               </CardContent>
             </Card>
           )}
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm text-gray-600">
-                    Showing {startIndex} to {endIndex} of {totalCount} results
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                      disabled={currentPage === 1}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      Previous
-                    </Button>
-
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      const page = i + Math.max(1, currentPage - 2);
-                      if (page > totalPages) return null;
-                      return (
-                        <Button
-                          key={page}
-                          variant={currentPage === page ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(page)}
-                          className="w-8 h-8 p-0"
-                        >
-                          {page}
-                        </Button>
-                      );
-                    })}
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                    >
-                      Next
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          {/* Bottom Pagination */}
+          <PaginationControls />
           {/* Profile Detail Modal */}
           <OnboardingModal
             profile={selectedConsultant}

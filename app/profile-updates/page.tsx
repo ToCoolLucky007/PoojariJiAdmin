@@ -90,82 +90,86 @@ export default function profileUpdatesPage() {
 
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-  const fetchConsultants = async (page: number = 1, search: string = '', profile: string = '2') => {
+
+  const fetchConsultants = async (
+    page: number = 1,
+    search: string = searchTerm
+  ) => {
     try {
       setIsLoading(true);
 
       const token = localStorage.getItem('adminToken');
+
       if (!token) {
         console.warn('No admin token found');
+        setConsultants([]);
+        setTotalCount(0);
         return;
       }
-      const [startDate, endDate] = [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], new Date().toISOString().split('T')[0]];
 
-      // Build query parameters
       const params = new URLSearchParams({
-        page: page.toString(),
-        limit: itemsPerPage.toString(),
-        search: search,
+        page: String(page),
+        limit: String(itemsPerPage),
+        search: search.trim()
+      });
 
-      });
-      const response = await fetch(`${baseUrl}/api/admin/consultants/profile/pending?${params.toString()}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+      const response = await fetch(
+        `${baseUrl}/api/admin/consultants/profile/pending?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          }
         }
-      });
+      );
 
       const data = await response.json();
 
       if (response.ok && data.success && Array.isArray(data.data)) {
         setConsultants(data.data);
-        setTotalCount(data.totalCount || data.data.length);
-        //setFilteredConsultants(data.data);
+        setTotalCount(data.pagination?.totalRecords ?? 0);
+        setCurrentPage(data.pagination?.page ?? page);
       } else {
-        console.error('Failed to fetch consultants:', data.message || 'Unknown error');
+        console.error(
+          'Failed to fetch consultants:',
+          data.message || 'Unknown error'
+        );
+
         setConsultants([]);
         setTotalCount(0);
-        //setFilteredConsultants([]);
       }
     } catch (error) {
       console.error('Error fetching consultants:', error);
       setConsultants([]);
       setTotalCount(0);
-      // setFilteredConsultants([]);
     } finally {
       setIsLoading(false);
     }
   };
 
+
   useEffect(() => {
-
-
-    fetchConsultants(1, searchTerm, profileFilter);
+    fetchConsultants(1, '');
   }, []);
 
   // Handle apply filters
   const handleApplyFilters = () => {
-    setSearchTerm(searchTerm);
-    setProfileFilter(profileFilter);
     setCurrentPage(1);
-    fetchConsultants(1, searchTerm, profileFilter);
+    fetchConsultants(1, searchTerm);
   };
 
   // Handle page change
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    fetchConsultants(page, searchTerm, profileFilter);
+    fetchConsultants(page, searchTerm);
   };
 
   // Clear filters
   const handleClearFilters = () => {
     setSearchTerm('');
-    //setTempProfileFilter('pending');
-    setSearchTerm('');
-    setProfileFilter('pendin2g');
     setCurrentPage(1);
-    fetchConsultants(1, '', '2');
+    fetchConsultants(1, '');
   };
   useEffect(() => {
     let filtered = consultants;
@@ -221,13 +225,7 @@ export default function profileUpdatesPage() {
 
       const newProfile = action === 'approve' ? 'approved' : 'rejected';
 
-      setConsultants(prev =>
-        prev.map(consultant =>
-          consultant.id === consultantId
-            ? { ...consultant, profile: newProfile as 'approved' | 'rejected' }
-            : consultant
-        )
-      );
+      await fetchConsultants(currentPage, searchTerm);
 
       setActionResult({
         type: 'success',
@@ -246,14 +244,31 @@ export default function profileUpdatesPage() {
   };
 
   const handleActionComplete = () => {
-    // Refresh the data after an action is completed
-    fetchConsultants(currentPage, searchTerm, profileFilter);
+    fetchConsultants(currentPage, searchTerm);
   };
 
   // Pagination calculations
   const totalPages = Math.ceil(totalCount / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage + 1;
-  const endIndex = Math.min(startIndex + itemsPerPage - 1, totalCount);
+
+  const startIndex =
+    totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+
+  const endIndex = Math.min(
+    currentPage * itemsPerPage,
+    totalCount
+  );
+
+  const startPage = Math.max(
+    1,
+    Math.min(currentPage - 2, totalPages - 4)
+  );
+
+  const endPage = Math.min(totalPages, startPage + 4);
+
+  const visiblePages = Array.from(
+    { length: Math.max(0, endPage - startPage + 1) },
+    (_, index) => startPage + index
+  );
 
   const getProfileBadge = (profile: string) => {
     switch (profile) {
@@ -264,6 +279,57 @@ export default function profileUpdatesPage() {
       default:
         return <Badge variant="secondary" className="bg-orange-50 text-orange-700 border-orange-200"><UserCheck className="w-3 h-3 mr-1" /><Clock className="w-3 h-3 mr-1" /> Pending</Badge>;
     }
+  };
+  const PaginationControls = () => {
+    if (totalPages <= 1) return null;
+
+    return (
+      <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
+        <CardContent className="p-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-sm text-gray-600">
+              Showing <strong>{startIndex}</strong> to{' '}
+              <strong>{endIndex}</strong> of{' '}
+              <strong>{totalCount}</strong> results
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Previous
+              </Button>
+
+              {visiblePages.map((page) => (
+                <Button
+                  key={page}
+                  variant={currentPage === page ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => handlePageChange(page)}
+                  className="w-8 h-8 p-0"
+                >
+                  {page}
+                </Button>
+              ))}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
   };
   const getDocBadge = (profile: string) => {
     switch (profile) {
@@ -329,19 +395,27 @@ export default function profileUpdatesPage() {
           <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
             <CardHeader>
               <CardTitle>Filter Applications</CardTitle>
-              <CardDescription>Search and filter freelancer verification requests</CardDescription>
+              <CardDescription>
+                Search freelancer profile update requests
+              </CardDescription>
             </CardHeader>
+
             <CardContent>
               <div className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1">
                   <Label htmlFor="search">Search</Label>
+
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+
                     <Input
                       id="search"
-                      placeholder="Search by name or email..."
+                      placeholder="Search by name..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleApplyFilters();
+                      }}
                       className="pl-10"
                     />
                   </div>
@@ -352,20 +426,22 @@ export default function profileUpdatesPage() {
                     onClick={handleApplyFilters}
                     className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
                   >
-                    <Filter className="w-4 h-4 mr-2" />
-                    Apply Filter
+                    <Search className="w-4 h-4 mr-2" />
+                    Search
                   </Button>
+
                   <Button
                     variant="outline"
                     onClick={handleClearFilters}
                   >
+                    <XCircle className="w-4 h-4 mr-2" />
                     Clear
                   </Button>
                 </div>
               </div>
             </CardContent>
           </Card>
-
+          <PaginationControls />
           <div className="grid gap-4">
             {consultants.map((consultant) => (
               <Card key={consultant.id} className="bg-white/80 backdrop-blur-xl border-0 shadow-xl hover:shadow-2xl transition-all duration-300">
@@ -412,7 +488,7 @@ export default function profileUpdatesPage() {
               </Card>
             ))}
           </div>
-
+          <PaginationControls />
           {consultants.length === 0 && (
             <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
               <CardContent className="p-12 text-center">
@@ -422,55 +498,7 @@ export default function profileUpdatesPage() {
               </CardContent>
             </Card>
           )}
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <Card className="bg-white/80 backdrop-blur-xl border-0 shadow-xl">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm text-gray-600">
-                    Showing {startIndex} to {endIndex} of {totalCount} results
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                      disabled={currentPage === 1}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      Previous
-                    </Button>
 
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      const page = i + Math.max(1, currentPage - 2);
-                      if (page > totalPages) return null;
-                      return (
-                        <Button
-                          key={page}
-                          variant={currentPage === page ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(page)}
-                          className="w-8 h-8 p-0"
-                        >
-                          {page}
-                        </Button>
-                      );
-                    })}
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                    >
-                      Next
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
           {/* Profile Detail Modal */}
           <ProfileDetailModal
             profile={selectedConsultant}
