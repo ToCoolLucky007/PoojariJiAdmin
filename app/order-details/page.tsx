@@ -76,7 +76,13 @@ interface Order {
 
   items: OrderItem[];
 }
-
+interface UpcomingOrder {
+  orderid: number;
+  ordernumber?: string;
+  date: string;
+  time: string;
+  location: string;
+}
 interface Freelancer {
   consultantid: number;
   description: string;
@@ -89,6 +95,7 @@ interface Freelancer {
   city?: string;
   state?: string;
   zipcode?: string;
+  upcomingorders: UpcomingOrder[];
 }
 
 
@@ -947,6 +954,110 @@ export default function OrderDetailsPage() {
 
                       </div>
 
+
+                      {/* Upcoming Assigned Orders */}
+                      <div className="mt-4 pt-4 border-t border-gray-200">
+
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="font-semibold text-gray-800 flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-orange-600" />
+                            Upcoming Assigned Orders
+                          </h4>
+
+                          <Badge
+                            variant="outline"
+                            className={
+                              freelancer.upcomingorders?.length > 0
+                                ? 'bg-orange-50 text-orange-700 border-orange-200'
+                                : 'bg-green-50 text-green-700 border-green-200'
+                            }
+                          >
+                            {freelancer.upcomingorders?.length || 0} Orders
+                          </Badge>
+                        </div>
+
+                        {freelancer.upcomingorders?.length > 0 ? (
+
+                          <div className="space-y-3">
+
+                            {freelancer.upcomingorders.map((order, index) => (
+
+                              <div
+                                key={`${order.orderid}-${index}`}
+                                className="bg-orange-50 border border-orange-200 rounded-lg p-3"
+                              >
+
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+
+                                  <div className="flex items-center gap-2">
+                                    <ShoppingCart className="w-4 h-4 text-orange-600" />
+
+                                    <span className="font-semibold text-gray-900">
+                                      Order #{order.ordernumber || order.orderid}
+                                    </span>
+                                  </div>
+
+                                  <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100">
+                                    Upcoming
+                                  </Badge>
+
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-sm">
+
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+
+                                    <div>
+                                      <span className="text-gray-500">Date: </span>
+                                      <span className="font-medium">
+                                        {order.date || 'N/A'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 text-gray-700">
+                                    <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+
+                                    <div>
+                                      <span className="text-gray-500">Time: </span>
+                                      <span className="font-medium">
+                                        {order.time || 'N/A'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-start gap-2 text-gray-700 sm:col-span-2">
+                                    <MapPin className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+
+                                    <div>
+                                      <span className="text-gray-500">Service Location: </span>
+                                      <span className="font-medium">
+                                        {order.location || 'Location not available'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                </div>
+
+                              </div>
+
+                            ))}
+
+                          </div>
+
+                        ) : (
+
+                          <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-green-600" />
+                            <span className="text-sm text-green-700">
+                              No upcoming assigned orders.
+                            </span>
+                          </div>
+
+                        )}
+
+                      </div>
 
 
                     </div>

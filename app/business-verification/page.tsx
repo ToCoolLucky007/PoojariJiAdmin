@@ -43,62 +43,7 @@ interface Business {
 }
 
 // Mock data
-const mockBusinesses: Business[] = [
-  {
-    id: '1',
-    businessName: 'TechSolutions Pvt Ltd',
-    ownerName: 'Rajesh Kumar Verma Ji',
-    email: 'rajesh@techsolutions.com',
-    phone: '+91-9876543210',
-    address: '123 Tech Park, Bangalore, Karnataka, India',
-    gstNumber: '07AABCT1332L1ZZ',
-    panNumber: 'AABCT1332L',
-    businessType: 'Software Development',
-    submittedDate: '2024-01-15',
-    status: 'pending',
-    documents: {
-      gstCertificate: 'gst_cert_001.pdf',
-      panCard: 'pan_card_001.pdf',
-      businessLicense: 'business_license_001.pdf'
-    }
-  },
-  {
-    id: '2',
-    businessName: 'Digital Marketing Hub',
-    ownerName: 'Priya Sharma',
-    email: 'priya@digitalmarketing.com',
-    phone: '+91-9123456789',
-    address: '456 Business Center, Mumbai, Maharashtra, India',
-    gstNumber: '27AABCD5678M1ZX',
-    panNumber: 'AABCD5678M',
-    businessType: 'Marketing Services',
-    submittedDate: '2024-01-14',
-    status: 'pending',
-    documents: {
-      gstCertificate: 'gst_cert_002.pdf',
-      panCard: 'pan_card_002.pdf',
-      businessLicense: 'business_license_002.pdf'
-    }
-  },
-  {
-    id: '3',
-    businessName: 'Creative Design Studio',
-    ownerName: 'Amit Patel',
-    email: 'amit@creativedesign.com',
-    phone: '+91-9987654321',
-    address: '789 Creative Lane, Pune, Maharashtra, India',
-    gstNumber: '27AABCE9012N1ZY',
-    panNumber: 'AABCE9012N',
-    businessType: 'Design Services',
-    submittedDate: '2024-01-13',
-    status: 'approved',
-    documents: {
-      gstCertificate: 'gst_cert_003.pdf',
-      panCard: 'pan_card_003.pdf',
-      businessLicense: 'business_license_003.pdf'
-    }
-  }
-];
+
 
 export default function BusinessVerificationPage() {
   const [businesses, setBusinesses] = useState<Business[]>([]);

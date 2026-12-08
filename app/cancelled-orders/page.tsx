@@ -43,68 +43,6 @@ interface CancelledOrder {
   refundReference?: string;
 }
 
-// Mock data
-// const mockCancelledOrders: CancelledOrder[] = [
-//   {
-//     id: '1',
-//     orderId: 'ORD-2024-001',
-//     customerName: 'John Smith',
-//     customerEmail: 'john.smith@email.com',
-//     serviceName: 'Website Development',
-//     orderAmount: 1500,
-//     refundAmount: 1425,
-//     orderDate: '2024-01-10',
-//     cancellationDate: '2024-01-15',
-//     reason: 'Customer requested cancellation due to budget constraints',
-//     status: 'initiated',
-//     paymentReference: 'PAY123456789'
-//   },
-//   {
-//     id: '2',
-//     orderId: 'ORD-2024-002',
-//     customerName: 'Sarah Johnson',
-//     customerEmail: 'sarah.j@email.com',
-//     serviceName: 'Digital Marketing Campaign',
-//     orderAmount: 800,
-//     refundAmount: 760,
-//     orderDate: '2024-01-08',
-//     cancellationDate: '2024-01-12',
-//     reason: 'Service provider unavailable for the requested timeline',
-//     status: 'in-progress',
-//     paymentReference: 'PAY987654321',
-//     refundDate: '2024-01-16'
-//   },
-//   {
-//     id: '3',
-//     orderId: 'ORD-2024-003',
-//     customerName: 'Michael Chen',
-//     customerEmail: 'michael.chen@email.com',
-//     serviceName: 'Logo Design',
-//     orderAmount: 300,
-//     refundAmount: 300,
-//     orderDate: '2024-01-05',
-//     cancellationDate: '2024-01-07',
-//     reason: 'Duplicate order placed by mistake',
-//     status: 'completed',
-//     paymentReference: 'PAY456789123',
-//     refundDate: '2024-01-10',
-//     refundReference: 'REF789123456'
-//   },
-//   {
-//     id: '4',
-//     orderId: 'ORD-2024-004',
-//     customerName: 'Emily Davis',
-//     customerEmail: 'emily.davis@email.com',
-//     serviceName: 'Content Writing',
-//     orderAmount: 250,
-//     refundAmount: 225,
-//     orderDate: '2024-01-12',
-//     cancellationDate: '2024-01-14',
-//     reason: 'Quality concerns with initial deliverables',
-//     status: 'initiated',
-//     paymentReference: 'PAY321654987'
-//   }
-// ];
 
 export default function CancelledOrdersPage() {
   const [orders, setOrders] = useState<CancelledOrder[]>([]);
