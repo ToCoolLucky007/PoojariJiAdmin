@@ -3,7 +3,11 @@ name: PoojariJiAdmin Build and Deploy
 
 on:
   workflow_dispatch:
-
+    inputs:
+      deployment_note:
+        description: 'Reason for deployment'
+        required: false
+        type: string
 permissions:
   contents: read
   actions: read
