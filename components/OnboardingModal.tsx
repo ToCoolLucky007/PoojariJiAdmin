@@ -72,7 +72,7 @@ interface ProfileData {
     submittedDate?: string;
 }
 
-interface ProfileDetailModalProps {
+interface OnBoardingModalProps {
     profile: ProfileData | null;
     isOpen: boolean;
     onClose: () => void;
@@ -96,7 +96,7 @@ export default function OnboardingModal({
     showActions = false,
     profileType = 'consultant',
     onActionComplete
-}: ProfileDetailModalProps) {
+}: OnBoardingModalProps) {
     const [imageZoom, setImageZoom] = useState<string | null>(null);
     const [newRejectReason, setNewRejectReason] = useState('');
     if (!profile) return null;

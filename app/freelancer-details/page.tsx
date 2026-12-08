@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import PeriodFilter from '@/components/PeriodFilter';
-import ProfileDetailModal from '@/components/ProfileDetailModal';
+import FreelancerDetailModal from '@/components/FreelancerDetailModal';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -258,7 +258,69 @@ export default function FreelancerDetailsPage() {
         return <Badge variant="outline">Pending</Badge>;
     }
   };
+  const handleCommissionUpdate = async (
+    consultantId: string,
+    commission: number
+  ) => {
+    const token = localStorage.getItem('adminToken');
 
+    const response = await fetch(
+      `${baseUrl}/api/admin/consultant/commission/update`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          consultantid: consultantId,
+          servicecommission: commission,
+        }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || 'Commission update failed');
+    }
+
+    // Refresh freelancer list
+    await fetchFreelancers(currentPage, searchTerm);
+
+    // Refresh selected freelancer profile data
+    const refreshResponse = await fetch(
+      `${baseUrl}/api/admin/consultants?${new URLSearchParams({
+        vsub: '1',
+        startdate: new Date(
+          getDateRangeForPeriod(selectedPeriod, customDateRange).from
+        ).toISOString().split('T')[0],
+        enddate: new Date(
+          getDateRangeForPeriod(selectedPeriod, customDateRange).to
+        ).toISOString().split('T')[0],
+        page: String(currentPage),
+        limit: String(itemsPerPage),
+        search: searchTerm.trim(),
+      })}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const refreshedData = await refreshResponse.json();
+
+    if (refreshResponse.ok && refreshedData.success) {
+      const updatedFreelancer = refreshedData.data.find(
+        (f: Freelancer) => f.consultantid === consultantId
+      );
+
+      if (updatedFreelancer) {
+        setSelectedFreelancer(updatedFreelancer);
+      }
+    }
+  };
   const getProfileBadge = (profileStatus: string) => {
     switch (profileStatus) {
       case 'approved':
@@ -464,7 +526,7 @@ export default function FreelancerDetailsPage() {
           )}
 
           {/* Profile Detail Modal */}
-          <ProfileDetailModal
+          <FreelancerDetailModal
             profile={selectedFreelancer}
             isOpen={!!selectedFreelancer}
             onClose={() => setSelectedFreelancer(null)}
@@ -472,6 +534,7 @@ export default function FreelancerDetailsPage() {
             description="Detailed information about the freelancer"
             showActions={false}
             profileType="freelancer"
+            onCommissionUpdate={handleCommissionUpdate}
           />
         </div>
       </AdminLayout>
