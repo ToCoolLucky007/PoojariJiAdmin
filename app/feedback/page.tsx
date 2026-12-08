@@ -379,10 +379,10 @@ export default function FeedbackPage() {
                               {typeConfig.label}
                             </Badge>
                           </td>
-                          <td className="py-4 px-4">
-                            <div className="max-w-md">
-                              <p className="text-gray-900 line-clamp-2">
-                                {feedback.description}
+                          <td className="py-4 px-4 align-top">
+                            <div className="min-w-[300px] max-w-xl">
+                              <p className="text-gray-900 whitespace-pre-wrap break-words">
+                                {feedback.description || '-'}
                               </p>
                             </div>
                           </td>

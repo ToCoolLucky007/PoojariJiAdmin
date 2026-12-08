@@ -59,8 +59,6 @@ export default function BusinessVerificationPage() {
     const fetchBusinesses = async () => {
       setIsLoading(true);
       await new Promise(resolve => setTimeout(resolve, 1000));
-      setBusinesses(mockBusinesses);
-      setFilteredBusinesses(mockBusinesses);
       setIsLoading(false);
     };
 
