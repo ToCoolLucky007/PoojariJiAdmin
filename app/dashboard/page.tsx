@@ -42,6 +42,7 @@ interface DashboardStats {
     totalOnboarded: number;
     pendingOnboarding: number;
     pendingProfileUpdates: number;
+
   };
 
   consumers: {
@@ -66,6 +67,11 @@ interface DashboardStats {
     unassigned: number;
     open: number;
     completed: number;
+  };
+  refunds: {
+    pendingCount: number;
+    pendingAmount: number;
+    completedCount: number;
   };
 }
 
