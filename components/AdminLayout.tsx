@@ -23,7 +23,8 @@ import {
   RefreshCw,
   Settings,
   Eye,
-  MessageSquare
+  MessageSquare,
+  Mail
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -79,6 +80,12 @@ const navigation: NavigationItem[] = [
     href: '/feedback',
     icon: MessageSquare,
     roles: ['admin', 'user']
+  },
+  {
+    name: 'Email',
+    href: '/email-monitoring',
+    icon: Mail,
+    roles: ['admin'],
   },
   {
     name: 'Master',
