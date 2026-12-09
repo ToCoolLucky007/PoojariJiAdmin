@@ -1,5 +1,5 @@
 'use client';
-
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -45,12 +45,41 @@ interface CancelledOrder {
 
 
 export default function CancelledOrdersPage() {
+  const searchParams = useSearchParams();
+
+  const refundStatusParam = searchParams.get('refundStatus');
+
+
+  useEffect(() => {
+    switch (refundStatusParam?.toUpperCase()) {
+      case 'PENDING':
+        setStatusFilter('pending');
+        break;
+      case 'COMPLETED':
+        setStatusFilter('completed');
+        break;
+      default:
+        setStatusFilter('all');
+    }
+  }, [refundStatusParam]);
   const [orders, setOrders] = useState<CancelledOrder[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<CancelledOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<CancelledOrder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>(() => {
+    const status = searchParams.get('refundStatus');
+
+    if (status === 'PENDING') return 'pending';
+
+    if (status === 'COMPLETED') return 'completed';
+
+    if (status === 'PROCESSING') return 'in-progress';
+
+    if (status === 'FAILED') return 'failed';
+
+    return 'all';
+  });
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [actionResult, setActionResult] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [paymentReference, setPaymentReference] = useState('');
@@ -113,11 +142,15 @@ export default function CancelledOrdersPage() {
         order.serviceName.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
-
-    if (statusFilter !== 'all') {
+    if (statusFilter === 'pending') {
+      filtered = filtered.filter(
+        order =>
+          order.status === 'initiated' ||
+          order.status === 'in-progress'
+      );
+    } else if (statusFilter !== 'all') {
       filtered = filtered.filter(order => order.status === statusFilter);
     }
-
     setFilteredOrders(filtered);
   }, [searchTerm, statusFilter, orders]);
 
@@ -308,6 +341,7 @@ export default function CancelledOrdersPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="all">All Status</option>
+                    <option value="pending">Pending Refunds</option>
                     <option value="initiated">Initiated</option>
                     <option value="in-progress">In Progress</option>
                     <option value="completed">Completed</option>

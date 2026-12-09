@@ -82,7 +82,77 @@ interface ManagementItem {
   link: string;
   actionLabel: string;
 }
+const RefundSummaryCard = ({
+  data
+}: {
+  data: DashboardStats['refunds'];
+}) => (
+  <Card className="bg-white border-0 shadow-lg">
+    <CardContent className="p-5 sm:p-6">
+      <div className="grid grid-cols-3 divide-x divide-gray-200">
 
+        {[
+          {
+            title: 'Pending Refunds',
+            value: data?.pendingCount ?? 0,
+            icon: Clock,
+            color: 'text-orange-600',
+            bg: 'bg-orange-100',
+            link: '/cancelled-orders?refundStatus=PENDING',
+            action: 'Process Refunds'
+          },
+          {
+            title: 'Amount to Refund',
+            value: `₹${(data?.pendingAmount ?? 0).toLocaleString('en-IN')}`,
+            icon: Banknote,
+            color: 'text-red-600',
+            bg: 'bg-red-100',
+            link: '/cancelled-orders?refundStatus=PENDING',
+            action: 'View Amount'
+          },
+          {
+            title: 'Completed Refunds',
+            value: data?.completedCount ?? 0,
+            icon: CheckCircle,
+            color: 'text-green-600',
+            bg: 'bg-green-100',
+            link: '/cancelled-orders?refundStatus=COMPLETED',
+            action: 'View History'
+          }
+        ].map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <div
+              key={item.title}
+              className="px-2 sm:px-5 flex flex-col items-center text-center"
+            >
+              <div className={`p-3 rounded-xl ${item.bg}`}>
+                <Icon className={`h-6 w-6 ${item.color}`} />
+              </div>
+
+              <div className="text-xl sm:text-2xl font-bold text-gray-900 mt-3">
+                {item.value}
+              </div>
+
+              <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mt-2 min-h-10">
+                {item.title}
+              </h3>
+
+              <Link
+                href={item.link}
+                className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2`}
+              >
+                {item.action}
+              </Link>
+            </div>
+          );
+        })}
+
+      </div>
+    </CardContent>
+  </Card>
+);
 const ManagementSummaryCard = ({
   items
 }: {
@@ -550,7 +620,25 @@ export default function DashboardPage() {
 
             </div>
           )}
+          {/* REFUND MANAGEMENT */}
 
+          {stats && (
+            <div className="space-y-4">
+
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Refund Management
+                </h2>
+
+                <p className="text-sm text-gray-500 mt-1">
+                  Monitor customer refunds and pending refund payments.
+                </p>
+              </div>
+
+              <RefundSummaryCard data={stats.refunds} />
+
+            </div>
+          )}
           {/* =================================================
               QUICK ACTIONS
           ================================================= */}
