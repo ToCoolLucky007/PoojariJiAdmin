@@ -132,72 +132,7 @@ export default function OnboardingModal({
                 return <Badge variant="outline">Unknown</Badge>;
         }
     };
-    const uploadBannerImage = async (file: File) => {
-        const allowedTypes = [
-            'image/jpeg',
-            'image/png',
-            'image/webp'
-        ];
 
-        if (!allowedTypes.includes(file.type)) {
-            setMessage('Only JPG, PNG and WEBP images are allowed.');
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            setMessage('Image size must not exceed 5 MB.');
-            return;
-        }
-
-        // Show preview immediately, before upload completes.
-        const localPreview = URL.createObjectURL(file);
-
-        setBannerPreview(localPreview);
-
-        // Do not save the old image URL if a new upload fails.
-        updateForm('bannerimg', '');
-
-        try {
-            setBannerUploading(true);
-            setMessage('');
-
-            const formData = new FormData();
-            formData.append('banner', file);
-
-            const token = localStorage.getItem('adminToken');
-
-            const response = await fetch(
-                `${API_BASE}/api/admin/advertisements/upload-banner`,
-                {
-                    method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: formData
-                }
-            );
-
-            const result = await getJson(response);
-
-            const imageUrl = result.data?.url;
-
-            if (!imageUrl) {
-                throw new Error('Image uploaded but image URL was not returned.');
-            }
-
-            updateForm('bannerimg', imageUrl);
-            setBannerPreview(imageUrl);
-
-            URL.revokeObjectURL(localPreview);
-
-            setMessage('Banner image uploaded successfully.');
-
-        } catch (error: any) {
-            setMessage(error.message || 'Banner upload failed.');
-        } finally {
-            setBannerUploading(false);
-        }
-    };
     const getProfileBadge = (profileStatus: string) => {
         switch (profileStatus) {
             case 'approved':
