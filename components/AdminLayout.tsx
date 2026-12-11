@@ -24,7 +24,7 @@ import {
   Settings,
   Eye,
   MessageSquare,
-  Mail
+  Mail, Megaphone
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -85,6 +85,12 @@ const navigation: NavigationItem[] = [
     name: 'Email',
     href: '/email-monitoring',
     icon: Mail,
+    roles: ['admin'],
+  },
+  {
+    name: 'Banner Management',
+    href: '/banners',
+    icon: Megaphone,
     roles: ['admin'],
   },
   {
