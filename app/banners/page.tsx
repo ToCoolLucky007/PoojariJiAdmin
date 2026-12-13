@@ -171,11 +171,16 @@ const formatDate = (value?: string | null) => {
     });
 };
 interface SortableAdRowProps {
-    ad: any;
+    ad: Advertisement;
     children: React.ReactNode;
+    canReorder: boolean;
 }
 
-function SortableAdRow({ ad, children }: SortableAdRowProps) {
+function SortableAdRow({
+    ad,
+    children,
+    canReorder
+}: SortableAdRowProps) {
     const {
         attributes,
         listeners,
@@ -183,22 +188,26 @@ function SortableAdRow({ ad, children }: SortableAdRowProps) {
         transform,
         transition,
         isDragging
-    } = useSortable({ id: ad.id });
+    } = useSortable({
+        id: String(ad.id),
+        disabled: !canReorder
+    });
 
-    const style = {
+    const style: React.CSSProperties = {
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.5 : 1,
-        position: 'relative' as const,
+        opacity: isDragging ? 0.4 : 1,
+        position: 'relative',
         zIndex: isDragging ? 10 : undefined
     };
 
     return (
         <TableRow ref={setNodeRef} style={style}>
-            <TableCell>
+            <TableCell className="w-12">
                 <button
                     type="button"
-                    className="cursor-grab active:cursor-grabbing p-2"
+                    disabled={!canReorder}
+                    className="p-2 cursor-grab active:cursor-grabbing disabled:cursor-not-allowed touch-none"
                     title="Drag to change order"
                     {...attributes}
                     {...listeners}
@@ -278,7 +287,63 @@ export default function AdvertisementManagementPage() {
         inactive: 0,
         expired: 0
     });
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 3
+            }
+        })
+    );
 
+    const handleDragEnd = async (event: any) => {
+        const { active, over } = event;
+
+        if (!over || active.id === over.id) return;
+
+        const oldIndex = ads.findIndex(
+            ad => String(ad.id) === String(active.id)
+        );
+
+        const newIndex = ads.findIndex(
+            ad => String(ad.id) === String(over.id)
+        );
+
+        if (oldIndex === -1 || newIndex === -1) return;
+
+        const reorderedAds = arrayMove(ads, oldIndex, newIndex);
+
+        const updatedAds = reorderedAds.map((ad, index) => ({
+            ...ad,
+            displayorder: index + 1
+        }));
+
+        try {
+            const response = await fetch(
+                `${API_BASE}/api/admin/advertisements/reorder`,
+                {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        bannerplace: updatedAds[0].bannerplace,
+                        advertisements: updatedAds.map(ad => ({
+                            id: ad.id,
+                            displayorder: ad.displayorder
+                        }))
+                    })
+                }
+            );
+
+            await getJson(response);
+
+            setAds(updatedAds);
+            setMessage('Banner order updated successfully.');
+
+        } catch (error: any) {
+            console.error('Reorder error:', error);
+            setMessage(error.message || 'Failed to update banner order.');
+            fetchAds(pagination.page);
+        }
+    };
     const [pagination, setPagination] = useState<Pagination>({
         page: 1,
         limit: PAGE_SIZE,
@@ -289,7 +354,9 @@ export default function AdvertisementManagementPage() {
     const [search, setSearch] = useState('');
     const [placement, setPlacement] = useState('all');
     const [status, setStatus] = useState('all');
-
+    const canReorder =
+        placement !== 'all' &&
+        pagination.totalPages <= 1;
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -325,7 +392,7 @@ export default function AdvertisementManagementPage() {
 
             const result = await getJson(response);
 
-            console.log('Service API Response:', result);
+
 
             if (result.success === true && Array.isArray(result.data)) {
 
@@ -357,7 +424,7 @@ export default function AdvertisementManagementPage() {
                     }
                 });
 
-                console.log('Grouped Service Categories:', groupedCategories);
+
 
                 setCategories(groupedCategories);
 
@@ -1052,140 +1119,162 @@ export default function AdvertisementManagementPage() {
 
                     {/* Advertisement Table */}
 
+
+                    {/* Advertisement Table */}
+
+                    {/* Advertisement Table */}
                     <Card>
                         <CardContent className="p-0">
                             <div className="overflow-x-auto">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-
-                                            <TableHead>Banner</TableHead>
-                                            <TableHead>Title</TableHead>
-                                            <TableHead>Placement</TableHead>
-                                            <TableHead>Order</TableHead>
-                                            <TableHead>Banner Dates</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead className="text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-
-                                    <TableBody>
-                                        {loading ? (
+                                <DndContext
+                                    sensors={sensors}
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={handleDragEnd}
+                                >
+                                    <Table>
+                                        <TableHeader>
                                             <TableRow>
-                                                <TableCell colSpan={8} className="text-center py-10">
-                                                    <Loader2 className="h-6 w-6 animate-spin mx-auto" />
-                                                    <p className="text-sm text-muted-foreground mt-2">
-                                                        Loading banners...
-                                                    </p>
-                                                </TableCell>
+                                                <TableHead className="w-12"></TableHead>
+                                                <TableHead>Banner</TableHead>
+                                                <TableHead>Title</TableHead>
+                                                <TableHead>Placement</TableHead>
+                                                <TableHead>Order</TableHead>
+                                                <TableHead>Banner Dates</TableHead>
+                                                <TableHead>Status</TableHead>
+                                                <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
-                                        ) : ads.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
-                                                    No banners found.
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : ads.map(ad => (
-                                            <TableRow key={ad.id}>
+                                        </TableHeader>
 
-
-                                                <TableCell>
-                                                    {ad.bannerimg ? (
-                                                        <img
-                                                            src={ad.bannerimg}
-                                                            alt={ad.title || 'Banner'}
-                                                            className="h-14 w-24 object-cover rounded border"
-                                                        />
-                                                    ) : (
-                                                        <div className="h-14 w-24 bg-gray-100 rounded flex items-center justify-center">
-                                                            <ImageIcon className="h-5 w-5 text-gray-400" />
-                                                        </div>
-                                                    )}
-                                                </TableCell>
-
-                                                <TableCell className="min-w-[200px]">
-                                                    <p className="font-medium">{ad.title || '-'}</p>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {ad.eventby || '-'}
-                                                    </p>
-                                                    {ad.place && (
-                                                        <p className="text-xs text-muted-foreground flex items-center mt-1">
-                                                            <MapPin className="h-3 w-3 mr-1" />
-                                                            {ad.place}
-                                                        </p>
-                                                    )}
-                                                    {ad.eventfromdate && (
-                                                        <p className="text-xs text-muted-foreground mt-1">{formatDate(ad.eventfromdate)}
-                                                            <br />
-                                                            to {formatDate(ad.eventtodate)}</p>
-                                                    )}
-                                                </TableCell>
-
-                                                <TableCell>
-                                                    <Badge variant="outline">
-                                                        {ad.bannerplace || '-'}
-                                                    </Badge>
-                                                    <p className="text-xs text-muted-foreground mt-1">
-
-                                                        Type: {ad.type || '-'}
-                                                    </p>
-                                                </TableCell>
-
-                                                <TableCell>{ad.displayorder ?? '-'}</TableCell>
-
-                                                <TableCell className="whitespace-nowrap text-xs">
-                                                    {formatDate(ad.startdate)}
-                                                    <br />
-                                                    to {formatDate(ad.expirationdate)}
-                                                </TableCell>
-
-                                                <TableCell>
-                                                    {statusBadge(ad.isactive)}
-                                                </TableCell>
-
-                                                <TableCell>
-                                                    <div className="flex items-center justify-end gap-1">
-                                                        <Button
-                                                            size="icon"
-                                                            variant="outline"
-                                                            title="Preview"
-                                                            onClick={() => setPreviewAd(ad)}
+                                        <SortableContext
+                                            items={ads.map(ad => String(ad.id))}
+                                            strategy={verticalListSortingStrategy}
+                                        >
+                                            <TableBody>
+                                                {loading ? (
+                                                    <TableRow>
+                                                        <TableCell colSpan={8} className="text-center py-10">
+                                                            <Loader2 className="h-6 w-6 animate-spin mx-auto" />
+                                                            <p className="text-sm text-muted-foreground mt-2">
+                                                                Loading banners...
+                                                            </p>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ) : ads.length === 0 ? (
+                                                    <TableRow>
+                                                        <TableCell colSpan={8} className="text-center py-10 text-muted-foreground">
+                                                            No banners found.
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ) : (
+                                                    ads.map(ad => (
+                                                        <SortableAdRow
+                                                            key={ad.id}
+                                                            ad={ad}
+                                                            canReorder={canReorder}
                                                         >
-                                                            <Eye className="h-4 w-4" />
-                                                        </Button>
+                                                            <TableCell>
+                                                                {ad.bannerimg ? (
+                                                                    <img
+                                                                        src={ad.bannerimg}
+                                                                        alt={ad.title || 'Banner'}
+                                                                        className="h-14 w-24 object-cover rounded border"
+                                                                    />
+                                                                ) : (
+                                                                    <div className="h-14 w-24 bg-gray-100 rounded flex items-center justify-center">
+                                                                        <ImageIcon className="h-5 w-5 text-gray-400" />
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
 
-                                                        <Button
-                                                            size="icon"
-                                                            variant="outline"
-                                                            title="Edit"
-                                                            onClick={() => openEditDialog(ad)}
-                                                        >
-                                                            <Pencil className="h-4 w-4" />
-                                                        </Button>
+                                                            <TableCell className="min-w-[200px]">
+                                                                <p className="font-medium">{ad.title || '-'}</p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {ad.eventby || '-'}
+                                                                </p>
+                                                                {ad.place && (
+                                                                    <p className="text-xs text-muted-foreground flex items-center mt-1">
+                                                                        <MapPin className="h-3 w-3 mr-1" />
+                                                                        {ad.place}
+                                                                    </p>
+                                                                )}
+                                                                {ad.eventfromdate && (
+                                                                    <p className="text-xs text-muted-foreground mt-1">
+                                                                        {formatDate(ad.eventfromdate)}
+                                                                        <br />
+                                                                        to {formatDate(ad.eventtodate)}
+                                                                    </p>
+                                                                )}
+                                                            </TableCell>
 
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            title={ad.isactive === 1 ? 'Deactivate' : 'Activate'}
-                                                            onClick={() => changeStatus(ad)}
-                                                        >
-                                                            {ad.isactive === 1 ? 'Disable' : 'Enable'}
-                                                        </Button>
+                                                            <TableCell>
+                                                                <Badge variant="outline">
+                                                                    {ad.bannerplace || '-'}
+                                                                </Badge>
+                                                                <p className="text-xs text-muted-foreground mt-1">
+                                                                    Type: {ad.type || '-'}
+                                                                </p>
+                                                            </TableCell>
 
-                                                        <Button
-                                                            size="icon"
-                                                            variant="destructive"
-                                                            title="Delete"
-                                                            onClick={() => deleteAdvertisement(ad)}
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                                            <TableCell>
+                                                                {ad.displayorder ?? '-'}
+                                                            </TableCell>
+
+                                                            <TableCell className="whitespace-nowrap text-xs">
+                                                                {formatDate(ad.startdate)}
+                                                                <br />
+                                                                to {formatDate(ad.expirationdate)}
+                                                            </TableCell>
+
+                                                            <TableCell>
+                                                                {statusBadge(ad.isactive)}
+                                                            </TableCell>
+
+                                                            <TableCell>
+                                                                <div className="flex items-center justify-end gap-1">
+                                                                    <Button
+                                                                        size="icon"
+                                                                        variant="outline"
+                                                                        title="Preview"
+                                                                        onClick={() => setPreviewAd(ad)}
+                                                                    >
+                                                                        <Eye className="h-4 w-4" />
+                                                                    </Button>
+
+                                                                    <Button
+                                                                        size="icon"
+                                                                        variant="outline"
+                                                                        title="Edit"
+                                                                        onClick={() => openEditDialog(ad)}
+                                                                    >
+                                                                        <Pencil className="h-4 w-4" />
+                                                                    </Button>
+
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        title={ad.isactive === 1 ? 'Deactivate' : 'Activate'}
+                                                                        onClick={() => changeStatus(ad)}
+                                                                    >
+                                                                        {ad.isactive === 1 ? 'Disable' : 'Enable'}
+                                                                    </Button>
+
+                                                                    <Button
+                                                                        size="icon"
+                                                                        variant="destructive"
+                                                                        title="Delete"
+                                                                        onClick={() => deleteAdvertisement(ad)}
+                                                                    >
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                </div>
+                                                            </TableCell>
+                                                        </SortableAdRow>
+                                                    ))
+                                                )}
+                                            </TableBody>
+                                        </SortableContext>
+                                    </Table>
+                                </DndContext>
                             </div>
 
                             {/* Pagination */}
