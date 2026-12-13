@@ -136,7 +136,7 @@ interface BannerForm {
 
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || '';
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 50;
 
 const emptyForm: BannerForm = {
     bannerimg: '',
@@ -563,7 +563,7 @@ export default function AdvertisementManagementPage() {
                 throw new Error('Image uploaded but image URL was not returned.');
             }
 
-            updateForm('bannerimg', imageUrl);
+            updateForm('bannerimg', result.data?.filename);
             setBannerPreview(imageUrl);
 
             URL.revokeObjectURL(localPreview);
@@ -1188,21 +1188,33 @@ export default function AdvertisementManagementPage() {
 
                                                             <TableCell className="min-w-[200px]">
                                                                 <p className="font-medium">{ad.title || '-'}</p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {ad.eventby || '-'}
-                                                                </p>
-                                                                {ad.place && (
-                                                                    <p className="text-xs text-muted-foreground flex items-center mt-1">
-                                                                        <MapPin className="h-3 w-3 mr-1" />
-                                                                        {ad.place}
-                                                                    </p>
-                                                                )}
-                                                                {ad.eventfromdate && (
-                                                                    <p className="text-xs text-muted-foreground mt-1">
-                                                                        {formatDate(ad.eventfromdate)}
-                                                                        <br />
-                                                                        to {formatDate(ad.eventtodate)}
-                                                                    </p>
+                                                                {ad.bannerplace === 'HOME_TOP' ? (
+                                                                    ad.servicename?.trim() && (
+                                                                        <p className="text-xs text-muted-foreground">
+                                                                            <span className="font-medium">Opens:</span> {ad.servicename}
+                                                                        </p>
+                                                                    )
+                                                                ) : (
+                                                                    <>
+                                                                        <p className="text-xs text-muted-foreground">
+                                                                            {ad.eventby || '-'}
+                                                                        </p>
+
+                                                                        {ad.place && (
+                                                                            <p className="text-xs text-muted-foreground flex items-center mt-1">
+                                                                                <MapPin className="h-3 w-3 mr-1" />
+                                                                                {ad.place}
+                                                                            </p>
+                                                                        )}
+
+                                                                        {ad.eventfromdate && (
+                                                                            <p className="text-xs text-muted-foreground mt-1">
+                                                                                {formatDate(ad.eventfromdate)}
+                                                                                <br />
+                                                                                to {formatDate(ad.eventtodate)}
+                                                                            </p>
+                                                                        )}
+                                                                    </>
                                                                 )}
                                                             </TableCell>
 
@@ -1500,7 +1512,8 @@ export default function AdvertisementManagementPage() {
 
 
 
-                                </div><div className="grid grid-cols-2 gap-4">
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
                                     <FormField
                                         label="Start Date"
                                         type="datetime-local"
@@ -1516,6 +1529,16 @@ export default function AdvertisementManagementPage() {
                                         onChange={v => updateForm('expirationdate', v)}
                                     />
                                 </div>
+                                {form.bannerplace == 'HOME_TOP' && (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <FormField
+                                            label="Title"
+                                            value={form.title}
+                                            onChange={v => updateForm('title', v)}
+                                            placeholder="Enter Title"
+                                        />
+                                    </div>
+                                )}
                             </div>
                             {/* English fields */}
                             {form.bannerplace !== 'HOME_TOP' && (
