@@ -4,7 +4,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger
+} from '@/components/ui/popover';
+import {
+    DndContext,
+    closestCenter,
+    PointerSensor,
+    useSensor,
+    useSensors
+} from '@dnd-kit/core';
 
+import {
+    SortableContext,
+    useSortable,
+    verticalListSortingStrategy,
+    arrayMove
+} from '@dnd-kit/sortable';
+
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList
+} from '@/components/ui/command';
+
+import { Check, ChevronsUpDown } from 'lucide-react';
 import {
     Card, CardContent, CardHeader, CardTitle
 } from '@/components/ui/card';
@@ -36,6 +67,18 @@ import {
     MapPin, Image as ImageIcon
 } from 'lucide-react';
 
+interface Service {
+    id: number;
+    name: string;
+    name_hindi: string;
+}
+
+interface Category {
+    id: number;
+    name: string;
+    name_hindi: string;
+    services: Service[];
+}
 interface Advertisement {
     id: number;
     bannerimg: string | null;
@@ -49,6 +92,7 @@ interface Advertisement {
     bannerplace: string | null;
     type: string | null;
     serviceid: number | null;
+    servicename: string | null;
     startdate: string | null;
     expirationdate: string | null;
     isactive: number | null;
@@ -90,6 +134,7 @@ interface BannerForm {
     eventby_hindi: string;
 }
 
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 const PAGE_SIZE = 10;
 
@@ -102,8 +147,8 @@ const emptyForm: BannerForm = {
     place: '',
     city: '',
     state: '',
-    bannerplace: 'HOME_BOTTOM',
-    type: 'External',
+    bannerplace: '',
+    type: '',
     serviceid: '',
     startdate: '',
     expirationdate: '',
@@ -125,7 +170,47 @@ const formatDate = (value?: string | null) => {
         year: 'numeric'
     });
 };
+interface SortableAdRowProps {
+    ad: any;
+    children: React.ReactNode;
+}
 
+function SortableAdRow({ ad, children }: SortableAdRowProps) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging
+    } = useSortable({ id: ad.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+        position: 'relative' as const,
+        zIndex: isDragging ? 10 : undefined
+    };
+
+    return (
+        <TableRow ref={setNodeRef} style={style}>
+            <TableCell>
+                <button
+                    type="button"
+                    className="cursor-grab active:cursor-grabbing p-2"
+                    title="Drag to change order"
+                    {...attributes}
+                    {...listeners}
+                >
+                    <GripVertical className="h-5 w-5 text-gray-500" />
+                </button>
+            </TableCell>
+
+            {children}
+        </TableRow>
+    );
+}
 const toDateInput = (value?: string | null) => {
     if (!value) return '';
 
@@ -176,7 +261,9 @@ export default function AdvertisementManagementPage() {
         id: number;
         name: string;
     }
-
+    const [categories, setCategories] = useState<Category[]>([]);
+    const [serviceSearch, setServiceSearch] = useState('');
+    const [serviceOpen, setServiceOpen] = useState(false);
     const [states, setStates] = useState<LocationOption[]>([]);
     const [cities, setCities] = useState<LocationOption[]>([]);
     const [loadingStates, setLoadingStates] = useState(false);
@@ -184,7 +271,7 @@ export default function AdvertisementManagementPage() {
     const [bannerUploading, setBannerUploading] = useState(false);
     const [bannerPreview, setBannerPreview] = useState('');
     const [ads, setAds] = useState<Advertisement[]>([]);
-
+    const [validationMessage, setValidationMessage] = useState('');
     const [stats, setStats] = useState<Stats>({
         total: 0,
         active: 0,
@@ -221,14 +308,72 @@ export default function AdvertisementManagementPage() {
             Authorization: `Bearer ${token}`
         };
     };
+
+    const loadServiceCategories = async () => {
+        try {
+            const token = localStorage.getItem('adminToken');
+
+            const response = await fetch(
+                `${API_BASE}/api/admin/service/categories`,
+                {
+                    method: 'GET',
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const result = await getJson(response);
+
+            console.log('Service API Response:', result);
+
+            if (result.success === true && Array.isArray(result.data)) {
+
+                const groupedCategories: Category[] = [];
+
+                result.data.forEach((item: any) => {
+
+                    let category = groupedCategories.find(
+                        (c) => c.id === Number(item.category_id)
+                    );
+
+                    if (!category) {
+                        category = {
+                            id: Number(item.category_id),
+                            name: item.category_name,
+                            name_hindi: item.category_name_hindi,
+                            services: []
+                        };
+
+                        groupedCategories.push(category);
+                    }
+
+                    if (item.service_id) {
+                        category.services.push({
+                            id: Number(item.service_id),
+                            name: item.service_name,
+                            name_hindi: item.service_name_hindi
+                        });
+                    }
+                });
+
+                console.log('Grouped Service Categories:', groupedCategories);
+
+                setCategories(groupedCategories);
+
+            } else {
+                console.error('Invalid service categories response:', result);
+                setCategories([]);
+            }
+
+        } catch (error) {
+            console.error('Error loading service categories:', error);
+            setCategories([]);
+        }
+    };
     const loadStates = async () => {
         try {
             setLoadingStates(true);
-
-
-
-
-
             const token = localStorage.getItem('adminToken');
             const response = await fetch(
                 `${API_BASE}/api/admin/country/in/states`,
@@ -447,7 +592,9 @@ export default function AdvertisementManagementPage() {
 
         setRefreshing(false);
     };
-
+    useEffect(() => {
+        loadServiceCategories();
+    }, []);
     useEffect(() => {
         const timer = setTimeout(() => {
             fetchAds(1);
@@ -481,7 +628,7 @@ export default function AdvertisementManagementPage() {
             place: ad.place || '',
             city: ad.city?.toString() || '',
             state: ad.state?.toString() || '',
-            bannerplace: ad.bannerplace || 'HOME_BOTTOM',
+            bannerplace: ad.bannerplace || '',
             type: ad.type || 'External',
             serviceid: ad.serviceid?.toString() || '',
             startdate: toDateInput(ad.startdate),
@@ -536,15 +683,85 @@ export default function AdvertisementManagementPage() {
     };
 
     const saveAdvertisement = async () => {
-        if (!form.title.trim()) {
-            setMessage('Please enter advertisement title.');
+
+        if (!form.bannerplace.trim()) {
+            setValidationMessage('Please select a banner placement.');
+            return;
+        }
+
+        if (!form.startdate) {
+            setValidationMessage('Please select a banner display start date.');
+            return;
+        }
+
+        if (!form.expirationdate) {
+            setValidationMessage('Please select an banner display expiration date.');
+            return;
+        }
+        if (new Date(form.expirationdate) < new Date(form.startdate)) {
+            setValidationMessage('Expiration date cannot be earlier than start date.');
+            return;
+        }
+
+
+        if (form.bannerplace !== 'HOME_TOP') {
+            if (!form.title.trim()) {
+                setValidationMessage('Please enter event title in English.');
+                return;
+            }
+
+            if (!form.title_hindi.trim()) {
+                setValidationMessage('Please enter event title in Hindi.');
+                return;
+            }
+
+            if (!form.eventby.trim()) {
+                setValidationMessage('Please enter Katha Vachak / Organizer name in English.');
+                return;
+            }
+
+            if (!form.eventby_hindi.trim()) {
+                setValidationMessage('Please enter Katha Vachak / Organizer name in Hindi.');
+                return;
+            }
+            if (!form.eventtodate) {
+                setValidationMessage('Please select a event start date.');
+                return;
+            }
+
+            if (!form.eventfromdate) {
+                setValidationMessage('Please select an event end date.');
+                return;
+            }
+            if (new Date(form.eventtodate) < new Date(form.eventfromdate)) {
+                setValidationMessage('Event end date cannot be earlier than event start date.');
+                return;
+            }
+            if (!form.place?.trim()) {
+                setValidationMessage('Please enter event place.');
+                return;
+            }
+
+            if (!form.state) {
+                setValidationMessage('Please select state.');
+                return;
+            }
+
+            if (!form.city) {
+                setValidationMessage('Please select city.');
+                return;
+            }
+        }
+        if (form.bannerplace === 'HOME_TOP' && !form.type.trim()) {
+            setValidationMessage('Please choose banner type.');
             return;
         }
 
         if (form.type === 'Internal' && !form.serviceid.trim()) {
-            setMessage('Please enter service ID for internal advertisement.');
+            setValidationMessage('Please enter service ID for internal advertisement.');
             return;
         }
+
 
         try {
             setSaving(true);
@@ -555,7 +772,7 @@ export default function AdvertisementManagementPage() {
                 city: form.city || null,
                 state: form.state || null,
                 serviceid: form.type === 'Internal'
-                    ? form.serviceid || null
+                    ? form.serviceid ? Number(form.serviceid) : null
                     : null,
                 displayorder: form.displayorder || null,
                 eventfromdate: form.eventfromdate || null,
@@ -580,7 +797,7 @@ export default function AdvertisementManagementPage() {
             const result = await getJson(response);
 
             setDialogOpen(false);
-            setMessage(result.message || 'Advertisement saved successfully.');
+            setMessage(result.message || 'Banner saved successfully.');
 
             await Promise.all([
                 fetchAds(isEdit ? pagination.page : 1, false),
@@ -784,16 +1001,21 @@ export default function AdvertisementManagementPage() {
 
                                 <div>
                                     <Label>Placement</Label>
-                                    <Select value={placement} onValueChange={setPlacement}>
+
+                                    <Select
+                                        value={placement || 'all'}
+                                        onValueChange={(value) => setPlacement(value)}
+                                    >
                                         <SelectTrigger className="mt-1">
-                                            <SelectValue placeholder="All placements" />
+                                            <SelectValue />
                                         </SelectTrigger>
+
                                         <SelectContent>
                                             <SelectItem value="all">All placements</SelectItem>
                                             <SelectItem value="HOME_TOP">Home Top</SelectItem>
-                                            <SelectItem value="HOME_MIDDLE">Home Middle</SelectItem>
+                                            {/* <SelectItem value="HOME_MIDDLE">Home Middle</SelectItem> */}
                                             <SelectItem value="HOME_BOTTOM">Home Bottom</SelectItem>
-                                            <SelectItem value="POPUP">Popup</SelectItem>
+                                            {/* <SelectItem value="POPUP">Popup</SelectItem> */}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -836,12 +1058,12 @@ export default function AdvertisementManagementPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>ID</TableHead>
+
                                             <TableHead>Banner</TableHead>
                                             <TableHead>Title</TableHead>
                                             <TableHead>Placement</TableHead>
-                                            <TableHead>Type</TableHead>
-                                            <TableHead>Event Dates</TableHead>
+                                            <TableHead>Order</TableHead>
+                                            <TableHead>Banner Dates</TableHead>
                                             <TableHead>Status</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
@@ -865,9 +1087,7 @@ export default function AdvertisementManagementPage() {
                                             </TableRow>
                                         ) : ads.map(ad => (
                                             <TableRow key={ad.id}>
-                                                <TableCell className="font-medium">
-                                                    #{ad.id}
-                                                </TableCell>
+
 
                                                 <TableCell>
                                                     {ad.bannerimg ? (
@@ -894,6 +1114,11 @@ export default function AdvertisementManagementPage() {
                                                             {ad.place}
                                                         </p>
                                                     )}
+                                                    {ad.eventfromdate && (
+                                                        <p className="text-xs text-muted-foreground mt-1">{formatDate(ad.eventfromdate)}
+                                                            <br />
+                                                            to {formatDate(ad.eventtodate)}</p>
+                                                    )}
                                                 </TableCell>
 
                                                 <TableCell>
@@ -901,16 +1126,17 @@ export default function AdvertisementManagementPage() {
                                                         {ad.bannerplace || '-'}
                                                     </Badge>
                                                     <p className="text-xs text-muted-foreground mt-1">
-                                                        Order: {ad.displayorder ?? '-'}
+
+                                                        Type: {ad.type || '-'}
                                                     </p>
                                                 </TableCell>
 
-                                                <TableCell>{ad.type || '-'}</TableCell>
+                                                <TableCell>{ad.displayorder ?? '-'}</TableCell>
 
                                                 <TableCell className="whitespace-nowrap text-xs">
-                                                    {formatDate(ad.eventfromdate)}
+                                                    {formatDate(ad.startdate)}
                                                     <br />
-                                                    to {formatDate(ad.eventtodate)}
+                                                    to {formatDate(ad.expirationdate)}
                                                 </TableCell>
 
                                                 <TableCell>
@@ -1037,7 +1263,7 @@ export default function AdvertisementManagementPage() {
                                     <label
                                         htmlFor="banner-upload"
                                         className={`inline-flex items-center gap-2 px-4 py-2 rounded-md border cursor-pointer
-                ${bannerUploading
+                    ${bannerUploading
                                                 ? 'opacity-50 cursor-not-allowed'
                                                 : 'hover:bg-gray-50'
                                             }`}
@@ -1087,201 +1313,103 @@ export default function AdvertisementManagementPage() {
                                 </div>
                             </div>
 
-                            {/* English fields */}
-
-                            <div className="border rounded-lg p-4 space-y-3">
-                                <h3 className="font-semibold">English Information</h3>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <FormField
-                                        label="Banner Title *"
-                                        value={form.title}
-                                        onChange={v => updateForm('title', v)}
-                                        placeholder="Shri Bhagwat Katha"
-                                    />
-
-                                    <FormField
-                                        label="Event By"
-                                        value={form.eventby}
-                                        onChange={v => updateForm('eventby', v)}
-                                        placeholder="Katha Vachak / Organizer"
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Hindi fields */}
-
-                            <div className="border rounded-lg p-4 space-y-3">
-                                <h3 className="font-semibold">Hindi Information</h3>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <FormField
-                                        label="शीर्षक (Hindi)"
-                                        value={form.title_hindi}
-                                        onChange={v => updateForm('title_hindi', v)}
-                                        placeholder="श्रीमद्भागवत कथा"
-                                    />
-
-                                    <FormField
-                                        label="कथा वाचक / आयोजक"
-                                        value={form.eventby_hindi}
-                                        onChange={v => updateForm('eventby_hindi', v)}
-                                        placeholder="देवी जया किशोरी जी"
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Event dates */}
-
-                            <div className="border rounded-lg p-4 space-y-3">
-                                <h3 className="font-semibold">Event Details</h3>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <FormField
-                                        label="From Date"
-                                        type="date"
-                                        value={form.eventfromdate}
-                                        onChange={v => updateForm('eventfromdate', v)}
-                                    />
-
-                                    <FormField
-                                        label="To Date"
-                                        type="date"
-                                        value={form.eventtodate}
-                                        onChange={v => updateForm('eventtodate', v)}
-                                    />
-
-                                    <FormField
-                                        label="Venue / Place"
-                                        value={form.place}
-                                        onChange={v => updateForm('place', v)}
-                                        placeholder="Chandigarh"
-                                    />
-
-
-
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-
-                                    {/* State */}
-                                    <div className="space-y-1.5">
-                                        <Label>State</Label>
-
-                                        <Select
-                                            value={form.state ? String(form.state) : ''}
-                                            onValueChange={(value) => {
-                                                updateForm('state', value);
-                                                updateForm('city', '');
-                                                setCities([]);
-                                                loadCities(value);
-                                            }}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue placeholder={
-                                                    loadingStates ? 'Loading states...' : 'Select State'
-                                                } />
-                                            </SelectTrigger>
-
-                                            <SelectContent>
-                                                {states.map((state) => (
-                                                    <SelectItem
-                                                        key={state.id}
-                                                        value={String(state.id)}
-                                                    >
-                                                        {state.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    {/* City */}
-                                    <div className="space-y-1.5">
-                                        <Label>City</Label>
-
-                                        <Select
-                                            value={form.city ? String(form.city) : ''}
-                                            disabled={!form.state || loadingCities}
-                                            onValueChange={(value) => updateForm('city', value)}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue placeholder={
-                                                    loadingCities ? 'Loading cities...' : 'Select City'
-                                                } />
-                                            </SelectTrigger>
-
-                                            <SelectContent>
-                                                {cities.map((city) => (
-                                                    <SelectItem
-                                                        key={city.id}
-                                                        value={String(city.id)}
-                                                    >
-                                                        {city.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                </div>
-                            </div>
-
-                            {/* Advertisement settings */}
-
                             <div className="border rounded-lg p-4 space-y-3">
                                 <h3 className="font-semibold">Banner Settings</h3>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
+
                                     <div>
-                                        <Label>Banner Placement</Label>
+                                        <Label>Banner Placement *</Label>
                                         <Select
                                             value={form.bannerplace}
-                                            onValueChange={v => updateForm('bannerplace', v)}
+                                            onValueChange={(v) => {
+                                                updateForm('bannerplace', v);
+
+                                                if (v !== 'HOME_TOP') {
+                                                    updateForm('type', '');
+                                                }
+                                            }}
                                         >
                                             <SelectTrigger className="mt-1">
-                                                <SelectValue />
+                                                <SelectValue placeholder="Choose Banner Placement" />
                                             </SelectTrigger>
+
                                             <SelectContent>
                                                 <SelectItem value="HOME_TOP">Home Top</SelectItem>
-                                                <SelectItem value="HOME_MIDDLE">Home Middle</SelectItem>
+                                                {/* <SelectItem value="HOME_MIDDLE">Home Middle</SelectItem> */}
                                                 <SelectItem value="HOME_BOTTOM">Home Bottom</SelectItem>
-                                                <SelectItem value="POPUP">Popup</SelectItem>
+                                                {/* <SelectItem value="POPUP">Popup</SelectItem> */}
                                             </SelectContent>
                                         </Select>
                                     </div>
 
                                     <div>
-                                        <Label>Banner Type</Label>
+                                        <Label>Banner Type *</Label>
                                         <Select
-                                            value={form.type}
-                                            onValueChange={v => updateForm('type', v)}
+                                            value={form.type || ''}
+                                            onValueChange={(v) => updateForm('type', v)}
+                                            disabled={form.bannerplace !== 'HOME_TOP'}
                                         >
                                             <SelectTrigger className="mt-1">
-                                                <SelectValue />
+                                                <SelectValue placeholder="Choose Banner Type" />
                                             </SelectTrigger>
+
                                             <SelectContent>
-                                                <SelectItem value="External">External</SelectItem>
+                                                <SelectItem value="CHOOSE_TYPE" disabled>
+                                                    Choose Banner Type
+                                                </SelectItem>
                                                 <SelectItem value="Internal">Internal</SelectItem>
+                                                <SelectItem value="External">External</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
 
+
+
+
+
                                     {form.type === 'Internal' && (
-                                        <FormField
-                                            label="Service ID *"
-                                            type="number"
-                                            value={form.serviceid}
-                                            onChange={v => updateForm('serviceid', v)}
-                                        />
+                                        <div className="space-y-1">
+                                            <label
+                                                htmlFor="serviceid"
+                                                className="block text-sm font-medium text-gray-700"
+                                            >
+                                                Select Service *
+                                            </label>
+
+                                            <select
+                                                id="serviceid"
+                                                value={form.serviceid || ''}
+                                                onChange={(e) =>
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        serviceid: e.target.value,
+                                                    }))
+                                                }
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-md
+                 focus:outline-none focus:ring-2 focus:ring-blue-500
+                 bg-white"
+                                                required
+                                            >
+                                                <option value="" disabled>
+                                                    Choose a Service
+                                                </option>
+
+                                                {categories.map((category) => (
+                                                    <optgroup key={category.id} label={category.name}>
+                                                        {category.services.map((service) => (
+                                                            <option key={service.id} value={service.id.toString()}>
+                                                                {service.name}
+                                                            </option>
+                                                        ))}
+                                                    </optgroup>
+                                                ))}
+                                            </select>
+                                        </div>
                                     )}
 
-                                    <FormField
-                                        label="Display Order"
-                                        type="number"
-                                        value={form.displayorder}
-                                        onChange={v => updateForm('displayorder', v)}
-                                    />
+
 
                                 </div><div className="grid grid-cols-2 gap-4">
                                     <FormField
@@ -1300,6 +1428,144 @@ export default function AdvertisementManagementPage() {
                                     />
                                 </div>
                             </div>
+                            {/* English fields */}
+                            {form.bannerplace !== 'HOME_TOP' && (
+                                <div className="border rounded-lg p-4 space-y-3">
+                                    <h3 className="font-semibold">Event Information</h3>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <FormField
+                                            label="Event Title (English)*"
+                                            value={form.title}
+                                            onChange={v => updateForm('title', v)}
+                                            placeholder="Shri Bhagwat Katha"
+                                        />
+
+                                        <FormField
+                                            label="Event By (English)"
+                                            value={form.eventby}
+                                            onChange={v => updateForm('eventby', v)}
+                                            placeholder="Katha Vachak / Organizer"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <FormField
+                                            label="Event Title (Hindi)"
+                                            value={form.title_hindi}
+                                            onChange={v => updateForm('title_hindi', v)}
+                                            placeholder="श्रीमद्भागवत कथा"
+                                        />
+
+                                        <FormField
+                                            label="Event By (Hindi)"
+                                            value={form.eventby_hindi}
+                                            onChange={v => updateForm('eventby_hindi', v)}
+                                            placeholder="कथा वाचक / आयोजक"
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <FormField
+                                            label="From Date"
+                                            type="date"
+                                            value={form.eventfromdate}
+                                            onChange={v => updateForm('eventfromdate', v)}
+                                        />
+
+                                        <FormField
+                                            label="To Date"
+                                            type="date"
+                                            value={form.eventtodate}
+                                            onChange={v => updateForm('eventtodate', v)}
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <FormField
+                                            label="Venue / Place"
+                                            value={form.place}
+                                            onChange={v => updateForm('place', v)}
+                                            placeholder="Chandigarh"
+                                        />
+
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+
+                                        {/* State */}
+                                        <div className="space-y-1.5">
+                                            <Label>State</Label>
+
+                                            <Select
+                                                value={form.state ? String(form.state) : ''}
+                                                onValueChange={(value) => {
+                                                    updateForm('state', value);
+                                                    updateForm('city', '');
+                                                    setCities([]);
+                                                    loadCities(value);
+                                                }}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder={
+                                                        loadingStates ? 'Loading states...' : 'Select State'
+                                                    } />
+                                                </SelectTrigger>
+
+                                                <SelectContent>
+                                                    {states.map((state) => (
+                                                        <SelectItem
+                                                            key={state.id}
+                                                            value={String(state.id)}
+                                                        >
+                                                            {state.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        {/* City */}
+                                        <div className="space-y-1.5">
+                                            <Label>City</Label>
+
+                                            <Select
+                                                value={form.city ? String(form.city) : ''}
+                                                disabled={!form.state || loadingCities}
+                                                onValueChange={(value) => updateForm('city', value)}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder={
+                                                        loadingCities ? 'Loading cities...' : 'Select City'
+                                                    } />
+                                                </SelectTrigger>
+
+                                                <SelectContent>
+                                                    {cities.map((city) => (
+                                                        <SelectItem
+                                                            key={city.id}
+                                                            value={String(city.id)}
+                                                        >
+                                                            {city.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+
+                                    </div>
+                                </div>
+                            )}
+
+
+
+                            {/* Validation Message */}
+                            {validationMessage && (
+                                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                                    {validationMessage}
+                                </div>
+                            )}
 
                             {/* Dialog actions */}
 
@@ -1345,6 +1611,7 @@ export default function AdvertisementManagementPage() {
                         </DialogHeader>
 
                         {previewAd && (
+                            // <div className="grid grid-cols-2 gap-3 text-sm">
                             <div className="space-y-4">
                                 {previewAd.bannerimg && (
                                     <img
@@ -1354,6 +1621,7 @@ export default function AdvertisementManagementPage() {
                                     />
                                 )}
 
+                                {/* Banner Title and Event By */}
                                 <div>
                                     <h2 className="text-xl font-bold">
                                         {previewAd.title}
@@ -1363,31 +1631,62 @@ export default function AdvertisementManagementPage() {
                                     </p>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3 text-sm">
+                                {/* Details in two columns */}
+                                <div className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+
                                     <div>
                                         <Label>Placement</Label>
                                         <p>{previewAd.bannerplace || '-'}</p>
                                     </div>
-                                    <div>
-                                        <Label>Type</Label>
-                                        <p>{previewAd.type || '-'}</p>
-                                    </div>
+
+                                    {previewAd.bannerplace === 'HOME_TOP' ? (
+                                        <>
+                                            {previewAd.type === 'Internal' && (
+                                                <div>
+                                                    <Label>Service Name</Label>
+                                                    <p>{previewAd.servicename || '-'}</p>
+                                                </div>
+                                            )}
+
+                                            <div>
+                                                <Label>Type</Label>
+                                                <p>{previewAd.type || '-'}</p>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div>
+                                                <Label>Event Start Date</Label>
+                                                <p>{formatDate(previewAd.eventfromdate)}</p>
+                                            </div>
+
+                                            <div>
+                                                <Label>Event End Date</Label>
+                                                <p>{formatDate(previewAd.eventtodate)}</p>
+                                            </div>
+
+                                            <div>
+                                                <Label>Location</Label>
+                                                <p>{previewAd.place || '-'}</p>
+                                            </div>
+                                        </>
+                                    )}
+
                                     <div>
                                         <Label>Start Date</Label>
-                                        <p>{formatDate(previewAd.eventfromdate)}</p>
+                                        <p>{formatDate(previewAd.startdate)}</p>
                                     </div>
+
                                     <div>
-                                        <Label>End Date</Label>
-                                        <p>{formatDate(previewAd.eventtodate)}</p>
+                                        <Label>Expiration Date</Label>
+                                        <p>{formatDate(previewAd.expirationdate)}</p>
                                     </div>
-                                    <div>
-                                        <Label>Location</Label>
-                                        <p>{previewAd.place || '-'}</p>
-                                    </div>
+
                                     <div>
                                         <Label>Status</Label>
                                         <p>{statusBadge(previewAd.isactive)}</p>
                                     </div>
+
                                 </div>
                             </div>
                         )}
