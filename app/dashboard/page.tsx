@@ -214,6 +214,7 @@ const ManagementSummaryCard = ({
 
 
 
+
 const StatCard = ({
   title,
   icon: Icon,
@@ -225,7 +226,7 @@ const StatCard = ({
   data: DashboardStats['consumers'];
   detailLink: string;
 }) => (
-  <div className="space-y-4">
+  <div className="w-full min-w-0 space-y-4">
     <div>
       <h2 className="text-xl font-semibold text-gray-900">
         {title}
@@ -235,9 +236,9 @@ const StatCard = ({
       </p>
     </div>
 
-    <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
-      <CardContent className="p-5 sm:p-6">
-        <div className="grid grid-cols-4 divide-x divide-gray-200">
+    <Card className="w-full min-w-0 bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+      <CardContent className="w-full p-5 sm:p-6">
+        <div className="grid w-full grid-cols-4 divide-x divide-gray-200">
 
           {[
             {
@@ -275,7 +276,7 @@ const StatCard = ({
           ].map((item) => (
             <div
               key={item.key}
-              className="px-2 sm:px-5 flex flex-col items-center text-center"
+              className="min-w-0 px-2 sm:px-5 flex flex-col items-center text-center"
             >
               <div className={`p-2 sm:p-3 rounded-xl ${item.bgColor}`}>
                 <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${item.color}`} />
@@ -558,7 +559,7 @@ export default function DashboardPage() {
 ================================================= */}
 
           {stats && (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-2">
+            <div className="w-full min-w-0">
               <StatCard
                 title="New Consumers"
                 icon={UserCheck}
