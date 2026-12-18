@@ -28,7 +28,7 @@ import {
   CheckCircle,
   Clock,
   Banknote,
-  ClipboardList
+  ClipboardList, Video
 } from 'lucide-react';
 
 import Link from 'next/link';
@@ -67,6 +67,7 @@ interface DashboardStats {
     unassigned: number;
     open: number;
     completed: number;
+    virtualMeetingsPending: number;
   };
   refunds: {
     pendingCount: number;
@@ -81,6 +82,16 @@ interface DashboardStats {
 
 interface ManagementItem {
   title: string;
+  count: number;
+  icon: any;
+  color: string;
+  bgColor: string;
+  link: string;
+  actionLabel: string;
+}
+interface OrderItem {
+  title: string;
+  description: string;
   count: number;
   icon: any;
   color: string;
@@ -159,6 +170,7 @@ const RefundSummaryCard = ({
     </CardContent>
   </Card>
 );
+
 const ManagementSummaryCard = ({
   items
 }: {
@@ -190,6 +202,57 @@ const ManagementSummaryCard = ({
                 {item.title}
               </h3>
 
+              <Link
+                href={item.link}
+                className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2 inline-flex items-center gap-1`}
+              >
+                {item.actionLabel}
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+
+            </div>
+          );
+        })}
+
+      </div>
+
+    </CardContent>
+  </Card>
+);
+
+const OrderSummaryCard = ({
+  items
+}: {
+  items: OrderItem[];
+}) => (
+  <Card className="bg-white border-0 shadow-lg hover:shadow-xl transition-all duration-300">
+    <CardContent className="p-5 sm:p-6">
+
+      <div className="grid grid-cols-4 divide-x divide-gray-200">
+
+        {items.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <div
+              key={item.title}
+              className="px-2 sm:px-5 flex flex-col items-center text-center"
+            >
+
+              <div className={`p-2 sm:p-3 rounded-xl ${item.bgColor}`}>
+                <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${item.color}`} />
+              </div>
+
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900 mt-3">
+                {(item.count ?? 0).toLocaleString('en-IN')}
+              </div>
+
+              <h3 className="text-xs sm:text-sm font-semibold text-gray-800 mt-2 min-h-10">
+                {item.title}
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                {item.description}
+              </p>
               <Link
                 href={item.link}
                 className={`text-xs sm:text-sm font-semibold ${item.color} hover:underline mt-2 inline-flex items-center gap-1`}
@@ -593,10 +656,11 @@ export default function DashboardPage() {
 
               </div>
 
-              <ManagementSummaryCard
+              <OrderSummaryCard
                 items={[
                   {
                     title: 'Unassigned Orders',
+                    description: 'Orders awaiting freelancer assignment',
                     count: stats.orderStatus?.unassigned ?? 0,
                     icon: ClipboardList,
                     color: 'text-yellow-600',
@@ -605,16 +669,28 @@ export default function DashboardPage() {
                     actionLabel: 'View Unassigned'
                   },
                   {
-                    title: 'Open Orders',
+                    title: 'Virtual Meetings Pending',
+                    description: 'Virtual orders awaiting meeting details',
+                    count: stats.orderStatus?.virtualMeetingsPending ?? 0,
+                    icon: Video,
+                    color: 'text-purple-600',
+                    bgColor: 'bg-purple-100',
+                    link: '/order-details?meetingstatus=vmeetingpending',
+                    actionLabel: 'Assign Meeting Links'
+                  },
+                  {
+                    title: 'Active Orders',
+                    description: 'Assigned orders ready for execution',
                     count: stats.orderStatus?.open ?? 0,
                     icon: Clock,
                     color: 'text-blue-600',
                     bgColor: 'bg-blue-100',
                     link: '/order-details?status=open',
-                    actionLabel: 'View Open Orders'
+                    actionLabel: 'View Active Orders'
                   },
                   {
                     title: 'Completed Orders',
+                    description: 'Orders successfully completed',
                     count: stats.orderStatus?.completed ?? 0,
                     icon: CheckCircle,
                     color: 'text-green-600',

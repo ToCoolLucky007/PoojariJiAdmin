@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Download, FileText } from "lucide-react";
 import { useSearchParams } from 'next/navigation';
+import { Video, VideoIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Search,
@@ -70,6 +71,13 @@ interface Order {
   orderDate: string;
   deliveryDate: string;
   iscancelled: String;
+  bookingtype: 'ONSITE' | 'ONLINE';
+  meetingplatform?: string | null;
+  meetingid?: string | null;
+  meetingurl?: string | null;
+  sessionstatus?: string | null;
+  sessionstart: string | null;
+  sessionend: string | null;
   status: 'unassigned' | 'open' | 'completed';
   displaystatus: 'unassigned' | 'assigned' | 'in-progress' | 'completed' | 'cancelled';
   paymentStatus: 'paid' | 'pending' | 'refunded';
@@ -101,7 +109,17 @@ interface Freelancer {
 
 export default function OrderDetailsPage() {
   const searchParams = useSearchParams();
+  const [sessionStart, setSessionStart] = useState('');
+  const [sessionEnd, setSessionEnd] = useState('');
+  const [isMeetingDialogOpen, setIsMeetingDialogOpen] = useState(false);
+  const [meetingOrder, setMeetingOrder] = useState<Order | null>(null);
+  const [isSavingMeeting, setIsSavingMeeting] = useState(false);
 
+  const [meetingPlatform, setMeetingPlatform] = useState('Google Meet');
+  const [meetingId, setMeetingId] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
+
+  const [meetingStatus, setMeetingStatus] = useState('SCHEDULED');
 
   const [isFreelancerDialogOpen, setIsFreelancerDialogOpen] = useState(false);
   const [freelancers, setFreelancers] = useState<Freelancer[]>([]);
@@ -111,6 +129,7 @@ export default function OrderDetailsPage() {
   const [assignOrder, setAssignOrder] = useState<Order | null>(null);
 
   const dashboardStatus = searchParams.get('status');
+  const dashboardMeetingStatus = searchParams.get('meetingstatus');
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -181,7 +200,124 @@ export default function OrderDetailsPage() {
       setIsAssigning(false);
     }
   };
+  const handleOpenMeetingDialog = (order: Order) => {
+    setMeetingOrder(order);
+    setMeetingPlatform(order.meetingplatform || 'Google Meet');
+    setMeetingId(order.meetingid || '');
+    setMeetingUrl(order.meetingurl || '');
+    setMeetingStatus(order.sessionstatus || 'SCHEDULED');
 
+    setSessionStart(formatDateTimeLocal(order.sessionstart));
+    setSessionEnd(formatDateTimeLocal(order.sessionend));
+    setIsMeetingDialogOpen(true);
+  };
+  const formatMeetingDate = (date?: string | null) => {
+    if (!date) return '';
+
+    return new Date(date).toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+  const formatDateTimeLocal = (date?: string | null): string => {
+    if (!date) return '';
+
+    const d = new Date(date);
+
+    if (isNaN(d.getTime())) return '';
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const handleSaveMeetingDetails = async () => {
+    if (!meetingOrder) return;
+
+    if (!meetingUrl.trim()) {
+      alert('Please enter the meeting URL.');
+      return;
+    }
+    if (!sessionStart || !sessionEnd) {
+      alert('Please select session start and end date/time');
+      return;
+    }
+    console.log('Updated Session Start:', sessionStart);
+    console.log('Updated Session End:', sessionEnd);
+    if (new Date(sessionEnd) <= new Date(sessionStart)) {
+      alert('Session end must be later than session start');
+      return;
+    }
+    try {
+      setIsSavingMeeting(true);
+
+      const token = localStorage.getItem('adminToken');
+
+      const response = await fetch(`${baseUrl}/api/admin/order/meeting`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderid: meetingOrder.id,
+          meetingplatform: meetingPlatform,
+          meetingid: meetingId,
+          meetingurl: meetingUrl,
+          sessionstatus: meetingStatus,
+          sessionstart: sessionStart,
+          sessionend: sessionEnd,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to save meeting details');
+      }
+
+      setOrders(prev =>
+        prev.map(order =>
+          order.id === meetingOrder.id
+            ? {
+              ...order,
+              meetingplatform: meetingPlatform,
+              meetingid: meetingId,
+              meetingurl: meetingUrl,
+              sessionstatus: meetingStatus,
+              sessionstart: new Date(sessionStart).toISOString(),
+              sessionend: new Date(sessionEnd).toISOString()
+            }
+            : order
+        )
+      );
+
+      setSelectedOrder(prev =>
+        prev?.id === meetingOrder.id
+          ? {
+            ...prev,
+            meetingplatform: meetingPlatform,
+            meetingid: meetingId,
+            meetingurl: meetingUrl,
+            sessionstatus: meetingStatus,
+            sessionstart: new Date(sessionStart).toISOString(),
+            sessionend: new Date(sessionEnd).toISOString()
+          }
+          : prev
+      );
+
+      setIsMeetingDialogOpen(false);
+      setMeetingOrder(null);
+    } catch (error) {
+      console.error('Meeting details error:', error);
+      alert(error instanceof Error ? error.message : 'Failed to save meeting details');
+    } finally {
+      setIsSavingMeeting(false);
+    }
+  };
   const handleOpenAssignFreelancer = async (order: Order) => {
     setAssignOrder(order);
     setFreelancers([]);
@@ -193,8 +329,12 @@ export default function OrderDetailsPage() {
 
       const token = localStorage.getItem('adminToken');
 
+      const consumerAddressId =
+        order.bookingtype?.toUpperCase() === 'ONLINE'
+          ? -1
+          : order.consumeraddressid;
       const response = await fetch(
-        `${baseUrl}/api/admin/consultants/service/${order.serviceId}/available?consumeraddressid=${order.consumeraddressid}`,
+        `${baseUrl}/api/admin/consultants/service/${order.serviceId}/available?consumeraddressid=${consumerAddressId}`,
         {
           method: 'GET',
           headers: {
@@ -327,31 +467,38 @@ export default function OrderDetailsPage() {
       );
     }
 
+    // ONLINE meeting pending filter
+    if (dashboardMeetingStatus === 'vmeetingpending') {
+      filtered = filtered.filter(order =>
+        order.bookingtype?.toUpperCase() === 'ONLINE' &&
+        (
+          !order.meetingurl ||
+          !order.meetingurl.trim() ||
+          order.sessionstatus?.toUpperCase() === 'PENDING'
+        )
+      );
 
-    // Dashboard status filter
+      return filtered;
+    }
+
+    // Existing dashboard order status filter
     switch (statusFilter) {
       case 'unassigned':
-        // consultantstatusid = 1 means Pending / Not Assigned
         filtered = filtered.filter(
-          order => order.status?.toLowerCase() === 'unassigned' ||
-            order.status?.toLowerCase() === 'unassigned'
+          order => order.status?.toLowerCase() === 'unassigned'
         );
         break;
 
       case 'open':
         filtered = filtered.filter(order =>
-          ['accepted', 'open'].includes(
-            order.status?.toLowerCase()
-          )
+          ['accepted', 'open'].includes(order.status?.toLowerCase())
         );
         break;
 
       case 'completed':
         filtered = filtered.filter(
-          order => order.status?.toLowerCase() === 'completed' ||
-            order.status?.toLowerCase() === 'completed'
+          order => order.status?.toLowerCase() === 'completed'
         );
-        break;
         break;
 
       case 'all':
@@ -364,7 +511,7 @@ export default function OrderDetailsPage() {
     }
 
     return filtered;
-  }, [orders, searchTerm, statusFilter]);
+  }, [orders, searchTerm, statusFilter, dashboardMeetingStatus]);
 
   const canChangeFreelancer = (order: Order) => {
     const displayStatus = order.displaystatus
@@ -484,7 +631,9 @@ export default function OrderDetailsPage() {
         <AdminLayout>
           <div className="space-y-6">
             <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              Order Details
+              {dashboardMeetingStatus === 'vmeetingpending'
+                ? 'ONLINE Meetings Pending'
+                : 'Order Details'}
             </h1>
             <div className="grid gap-4">
               {[1, 2, 3, 4].map((i) => (
@@ -626,19 +775,22 @@ export default function OrderDetailsPage() {
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="status">Status</Label>
-                  <select
-                    id="status"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="unassigned">Unassigned</option>
-                    <option value="open">Open</option>
-                    <option value="completed">Completed</option>
-
-                  </select>
+                  {dashboardMeetingStatus !== 'vmeetingpending' && (
+                    <div>
+                      <Label htmlFor="status">Status</Label>
+                      <select
+                        id="status"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="all">All Status</option>
+                        <option value="unassigned">Unassigned</option>
+                        <option value="open">Open</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -660,6 +812,17 @@ export default function OrderDetailsPage() {
 
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900">
+                          <div className="mt-2">
+                            {order.bookingtype?.toUpperCase() === 'ONLINE' ? (
+                              <Badge className="bg-purple-100 text-purple-700 hover:bg-purple-100">
+                                Online Pooja
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100">
+                                On-site Pooja
+                              </Badge>
+                            )}
+                          </div>
                           {order.orderId}
                         </h3>
 
@@ -682,7 +845,7 @@ export default function OrderDetailsPage() {
                           </p>
 
                           <p className="text-sm font-medium text-green-600">
-                            <IndianRupee className="w-3 h-3 inline mr-1" />
+
                             ₹{order.orderAmount.toLocaleString()}
                           </p>
 
@@ -695,6 +858,7 @@ export default function OrderDetailsPage() {
                         <Badge variant="outline" className="text-xs mt-1">
                           {order.category}
                         </Badge>
+
                       </div>
                     </div>
 
@@ -734,6 +898,16 @@ export default function OrderDetailsPage() {
                             {order.displaystatus?.toLowerCase() === 'assigned'
                               ? 'Change Freelancer'
                               : 'Assign Freelancer'}
+                          </Button>
+                        )}
+                        {order.bookingtype?.toUpperCase() === 'ONLINE' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                            onClick={() => handleOpenMeetingDialog(order)}
+                          >
+                            {order.meetingurl ? 'Update Meeting Link' : 'Assign Meeting Link'}
                           </Button>
                         )}
                         {/* View Details */}
@@ -1219,36 +1393,107 @@ export default function OrderDetailsPage() {
                         {/* ✅ CUSTOMER ADDRESS BLOCK */}
                         <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
                           <p className="text-xs font-semibold text-gray-600 mb-2 uppercase">
-                            Address Details
+                            Service Address
                           </p>
 
-                          <div className="space-y-2 text-sm text-gray-700">
+                          {selectedOrder.bookingtype?.toUpperCase() === 'ONLINE' ? (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2 text-purple-700">
+                                <Video className="w-4 h-4" />
+                                <span className="font-semibold">Online – Video Call</span>
+                              </div>
 
-                            {/* Contact Person */}
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Contact Person:</span>
-                              <span className="font-medium">
-                                {selectedOrder?.contactPerson || selectedOrder?.customerName || 'N/A'}
-                              </span>
-                            </div>
-
-                            {/* Contact Number */}
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Contact No:</span>
-                              <span className="font-medium">
-                                {selectedOrder?.contactNumber || 'N/A'}
-                              </span>
-                            </div>
-
-                            {/* Address */}
-                            <div>
-                              <span className="text-gray-500 block mb-1">Address:</span>
-                              <p className="text-gray-800">
-                                {selectedOrder?.customerAddress || 'N/A'}
+                              <p className="text-xs text-gray-500">
+                                This pooja will be conducted online.
                               </p>
-                            </div>
+                              {selectedOrder.bookingtype?.toUpperCase() === 'ONLINE' && (
+                                <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
+                                  <div className="flex justify-between items-center mb-3">
+                                    <p className="text-xs font-semibold text-purple-700 uppercase">
+                                      Online Meeting Details
+                                    </p>
 
-                          </div>
+                                    <Badge className="bg-purple-100 text-purple-700">
+                                      {selectedOrder.sessionstatus || 'PENDING'}
+                                    </Badge>
+                                  </div>
+
+                                  <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Platform:</span>
+                                      <span className="font-medium">
+                                        {selectedOrder.meetingplatform || 'Not assigned'}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Meeting ID:</span>
+                                      <span className="font-medium">
+                                        {selectedOrder.meetingid || 'N/A'}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Meeting Date:</span>
+                                      <span className="font-medium">
+                                        {selectedOrder.sessionstart && selectedOrder.sessionend
+                                          ? `${formatMeetingDate(selectedOrder.sessionstart)} - ${formatMeetingDate(selectedOrder.sessionend)}`
+                                          : '-'}
+                                      </span>
+                                    </div>
+
+                                    <div>
+                                      <span className="text-gray-500 block mb-1">Meeting URL:</span>
+                                      {selectedOrder.meetingurl ? (
+                                        <a
+                                          href={selectedOrder.meetingurl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-blue-600 underline break-all"
+                                        >
+                                          {selectedOrder.meetingurl}
+                                        </a>
+                                      ) : (
+                                        <span className="text-orange-600">Meeting link not assigned</span>
+                                      )}
+                                    </div>
+
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="mt-2"
+                                      onClick={() => handleOpenMeetingDialog(selectedOrder)}
+                                    >
+                                      {selectedOrder.meetingurl ? 'Update Meeting Details' : 'Assign Meeting Details'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+
+                            </div>
+                          ) : (
+                            <div className="space-y-2 text-sm text-gray-700">
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Contact Person:</span>
+                                <span className="font-medium">
+                                  {selectedOrder.contactPerson || selectedOrder.customerName || 'N/A'}
+                                </span>
+                              </div>
+
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Contact No:</span>
+                                <span className="font-medium">
+                                  {selectedOrder.contactNumber || 'N/A'}
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="text-gray-500 block mb-1">Address:</span>
+                                <p className="text-gray-800">
+                                  {selectedOrder.customerAddress || 'N/A'}
+                                </p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                         {/* ✅ FREELANCER BLOCK */}
                         <div className="bg-green-50 border border-green-200 rounded-lg p-3">
@@ -1392,6 +1637,115 @@ export default function OrderDetailsPage() {
 
                 </div>
               )}
+            </DialogContent>
+          </Dialog>
+          <Dialog
+            open={isMeetingDialogOpen}
+            onOpenChange={setIsMeetingDialogOpen}
+          >
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>
+                  {meetingOrder?.meetingurl
+                    ? 'Update Meeting Details'
+                    : 'Assign Meeting Details'}
+                </DialogTitle>
+
+                <DialogDescription>
+                  Online Pooja – Order {meetingOrder?.orderId}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div>
+                  <Label>Meeting Platform</Label>
+                  <select
+                    value={meetingPlatform}
+                    onChange={e => setMeetingPlatform(e.target.value)}
+                    className="w-full mt-1 border rounded-md px-3 py-2"
+                  >
+                    <option value="Google Meet">Google Meet</option>
+                    <option value="Zoom">Zoom</option>
+                    <option value="Microsoft Teams">Microsoft Teams</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label>Meeting ID (Optional)</Label>
+                  <Input
+                    value={meetingId}
+                    onChange={e => setMeetingId(e.target.value)}
+                    placeholder="Enter meeting ID"
+                  />
+                </div>
+
+                <div>
+                  <Label>Meeting URL</Label>
+                  <Input
+                    value={meetingUrl}
+                    onChange={e => setMeetingUrl(e.target.value)}
+                    placeholder="https://meet.google.com/..."
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Session Start</Label>
+                    <Input
+                      type="datetime-local"
+                      value={sessionStart}
+                      onChange={(e) => setSessionStart(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Session End</Label>
+                    <Input
+                      type="datetime-local"
+                      value={sessionEnd}
+                      onChange={(e) => setSessionEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label>Meeting Status</Label>
+                  <select
+                    value={meetingStatus}
+                    onChange={e => setMeetingStatus(e.target.value)}
+                    className="w-full mt-1 border rounded-md px-3 py-2"
+                  >
+                    <option value="PENDING">Pending</option>
+                    <option value="SCHEDULED">Scheduled</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CANCELLED">Cancelled</option>
+                  </select>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsMeetingDialogOpen(false)}
+                    disabled={isSavingMeeting}
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    onClick={handleSaveMeetingDetails}
+                    disabled={isSavingMeeting || !meetingUrl.trim()}
+                    className="bg-purple-600 hover:bg-purple-700"
+                  >
+                    {isSavingMeeting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      'Save Meeting Details'
+                    )}
+                  </Button>
+                </div>
+              </div>
             </DialogContent>
           </Dialog>
         </div>

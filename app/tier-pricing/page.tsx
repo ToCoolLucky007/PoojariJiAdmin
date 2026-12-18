@@ -78,7 +78,7 @@ const INDIAN_STATES = [
   'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
   'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Delhi', 'Jammu and Kashmir',
   'Ladakh', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu',
-  'Lakshadweep', 'Puducherry', 'Andaman and Nicobar Islands'
+  'Lakshadweep', 'Puducherry', 'Andaman and Nicobar Islands', 'Virtual'
 ];
 
 // // Mock data
