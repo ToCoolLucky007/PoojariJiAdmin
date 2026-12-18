@@ -835,7 +835,7 @@ export default function OrderDetailsPage() {
                         </p>
 
                         <p className="text-sm text-gray-500">
-                          Freelancer: {order.freelancerName}
+                          Freelancer: {order.freelancerName?.trim() || "Not Assigned"}
                         </p>
 
                         <div className="flex items-center space-x-4 mt-1">
@@ -900,16 +900,17 @@ export default function OrderDetailsPage() {
                               : 'Assign Freelancer'}
                           </Button>
                         )}
-                        {order.bookingtype?.toUpperCase() === 'ONLINE' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-purple-300 text-purple-700 hover:bg-purple-50"
-                            onClick={() => handleOpenMeetingDialog(order)}
-                          >
-                            {order.meetingurl ? 'Update Meeting Link' : 'Assign Meeting Link'}
-                          </Button>
-                        )}
+                        {order.bookingtype?.toUpperCase() === 'ONLINE' &&
+                          canChangeFreelancer(order) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                              onClick={() => handleOpenMeetingDialog(order)}
+                            >
+                              {order.meetingurl ? 'Update Meeting Link' : 'Assign Meeting Link'}
+                            </Button>
+                          )}
                         {/* View Details */}
                         <Button
                           variant="outline"
@@ -1413,58 +1414,63 @@ export default function OrderDetailsPage() {
                                       Online Meeting Details
                                     </p>
 
-                                    <Badge className="bg-purple-100 text-purple-700">
-                                      {selectedOrder.sessionstatus || 'PENDING'}
-                                    </Badge>
+                                    {canChangeFreelancer(selectedOrder) && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
+                                        onClick={() => handleOpenMeetingDialog(selectedOrder)}
+                                      >    <Video className="w-4 h-4 mr-2" />
+                                        {selectedOrder.meetingurl ? 'Update Meeting Details' : 'Assign Meeting Details'}
+                                      </Button>
+                                    )}
                                   </div>
 
                                   <div className="space-y-2 text-sm">
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-500">Platform:</span>
-                                      <span className="font-medium">
-                                        {selectedOrder.meetingplatform || 'Not assigned'}
-                                      </span>
-                                    </div>
 
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-500">Meeting ID:</span>
-                                      <span className="font-medium">
-                                        {selectedOrder.meetingid || 'N/A'}
-                                      </span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-500">Meeting Date:</span>
-                                      <span className="font-medium">
-                                        {selectedOrder.sessionstart && selectedOrder.sessionend
-                                          ? `${formatMeetingDate(selectedOrder.sessionstart)} - ${formatMeetingDate(selectedOrder.sessionend)}`
-                                          : '-'}
-                                      </span>
-                                    </div>
+                                    {selectedOrder.meetingurl ? (
+                                      <div className="space-y-2 text-sm">
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-500">Platform:</span>
+                                          <span className="font-medium">
+                                            {selectedOrder.meetingplatform || 'Not assigned'}
+                                          </span>
+                                        </div>
 
-                                    <div>
-                                      <span className="text-gray-500 block mb-1">Meeting URL:</span>
-                                      {selectedOrder.meetingurl ? (
-                                        <a
-                                          href={selectedOrder.meetingurl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="text-blue-600 underline break-all"
-                                        >
-                                          {selectedOrder.meetingurl}
-                                        </a>
-                                      ) : (
-                                        <span className="text-orange-600">Meeting link not assigned</span>
-                                      )}
-                                    </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-500">Meeting ID:</span>
+                                          <span className="font-medium">
+                                            {selectedOrder.meetingid || 'N/A'}
+                                          </span>
+                                        </div>
 
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="mt-2"
-                                      onClick={() => handleOpenMeetingDialog(selectedOrder)}
-                                    >
-                                      {selectedOrder.meetingurl ? 'Update Meeting Details' : 'Assign Meeting Details'}
-                                    </Button>
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-500">Meeting Date:</span>
+                                          <span className="font-medium">
+                                            {selectedOrder.sessionstart && selectedOrder.sessionend
+                                              ? `${formatMeetingDate(selectedOrder.sessionstart)} - ${formatMeetingDate(selectedOrder.sessionend)}`
+                                              : '-'}
+                                          </span>
+                                        </div>
+
+                                        <div>
+                                          <span className="text-gray-500 block mb-1">Meeting URL:</span>
+                                          <a
+                                            href={selectedOrder.meetingurl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-blue-600 underline break-all"
+                                          >
+                                            {selectedOrder.meetingurl}
+                                          </a>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <span className="text-orange-600">
+                                        Meeting link not assigned
+                                      </span>
+                                    )}
+
                                   </div>
                                 </div>
                               )}
@@ -1496,57 +1502,90 @@ export default function OrderDetailsPage() {
                           )}
                         </div>
                         {/* ✅ FREELANCER BLOCK */}
+                        {/* FREELANCER BLOCK */}
                         <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                          <p className="text-xs font-semibold text-green-600 mb-2 uppercase">
-                            Freelancer
-                          </p>
+                          <div className="flex items-center justify-between mb-3">
+                            <p className="text-xs font-semibold text-green-600 uppercase">
+                              Freelancer
+                            </p>
 
-                          <div className="space-y-1">
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Name:</span>
-                              <span className="font-medium text-gray-900">
-                                {selectedOrder.freelancerName}
-                              </span>
-                            </div>
+                            {canChangeFreelancer(selectedOrder) && (
+                              !selectedOrder.freelancerId ||
+                                Number(selectedOrder.freelancerId) === 0 ? (
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 text-white hover:bg-blue-700"
+                                  onClick={() => handleOpenAssignFreelancer(selectedOrder)}
+                                >
+                                  <User className="w-4 h-4 mr-2" />
+                                  Assign Freelancer
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenAssignFreelancer(selectedOrder)}
+                                >
+                                  Change Freelancer
+                                </Button>
+                              )
+                            )}
+                          </div>
 
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Phone:</span>
-                              <span className="font-medium text-gray-700">
-                                {selectedOrder.freelancerPhonenumber}
-                              </span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Email:</span>
-                              <span className="font-medium text-gray-700">
-                                {selectedOrder.freelancerEmail}
-                              </span>
-                            </div>
-                            {/* Freelancer Address */}
-                            <div className="pt-2 border-t border-green-200">
-                              <div className="flex items-start gap-2">
-                                <MapPin className="w-4 h-4 mt-0.5 text-green-600 shrink-0" />
+                          {!selectedOrder.freelancerId ||
+                            Number(selectedOrder.freelancerId) === 0 ? (
+                            <p className="text-sm text-orange-700 font-medium">
+                              No freelancer assigned to this order.
+                            </p>
+                          ) : (
+                            <div className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Name:</span>
+                                <span className="font-medium text-gray-900">
+                                  {selectedOrder.freelancerName || 'N/A'}
+                                </span>
+                              </div>
 
-                                <div>
-                                  <p className="text-gray-500 mb-1">Address:</p>
-                                  <p className="font-medium text-gray-800">
-                                    {formatAddress(
-                                      selectedOrder.freelancerAddress,
-                                      selectedOrder.freelancerCity,
-                                      selectedOrder.freelancerState,
-                                      selectedOrder.freelancerZipcode
-                                    ) || 'Address not available'}
-                                  </p>
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Phone:</span>
+                                <span className="font-medium text-gray-700">
+                                  {selectedOrder.freelancerPhonenumber || 'N/A'}
+                                </span>
+                              </div>
+
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Email:</span>
+                                <span className="font-medium text-gray-700">
+                                  {selectedOrder.freelancerEmail || 'N/A'}
+                                </span>
+                              </div>
+
+                              <div className="pt-2 border-t border-green-200">
+                                <div className="flex items-start gap-2">
+                                  <MapPin className="w-4 h-4 mt-0.5 text-green-600 shrink-0" />
+
+                                  <div>
+                                    <p className="text-gray-500 mb-1">Address:</p>
+                                    <p className="font-medium text-gray-800">
+                                      {formatAddress(
+                                        selectedOrder.freelancerAddress,
+                                        selectedOrder.freelancerCity,
+                                        selectedOrder.freelancerState,
+                                        selectedOrder.freelancerZipcode
+                                      ) || 'Address not available'}
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-gray-500">Status:</span>
-                              <span className="font-medium text-green-600">
-                                {selectedOrder.status}
-                              </span>
-                            </div>
 
-                          </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-500">Status:</span>
+                                <span className="font-medium text-green-600">
+                                  {selectedOrder.status}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                       </div>
